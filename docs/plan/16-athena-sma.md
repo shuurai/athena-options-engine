@@ -743,6 +743,102 @@ recorded **before** any S0d edit and are enforced by §20.
   `.advisor` / `.prediction` / `.tactic_flags` / `TacticFlags` /
   `GRADE_KNOBS` references in `apps/*/src` + `packages/*/src`.
 
+### 16.8 S0e interpretation rulings (2026-11-28, pre-implementation)
+
+The §16.2 S0e row stays frozen. S0e is the **acceptance** batch: it adds no
+capability, it proves the zero-strategy base and registers the orphan debt. A
+read-only survey (2026-11-28) found five places where the terse row conflicts
+with the code S0a–S0d actually left behind. These rulings are recorded
+**before** any S0e edit and are enforced by §21.
+
+- **R1 — §16.2's "Iris has no strategy nodes" gate is currently violated.**
+  `iris_view.NODES` still contains two `column="strategy"` nodes —
+  `strategy_1` ("V2-S1 · NFR Wheel") and `strategy_2` ("V2-S2 · Advisor /
+  Manage") — drawn with `data-status="configured"` and the copy "current
+  opening path" / "current management path". Both engines were deleted in
+  S0c (`agents` / `wheel` / `advisor` / `manage`) and S0d retired the advisor
+  config. S0a only removed the `strategy_3` shadow nodes. A zero-strategy
+  base cannot render deleted engines as configured and active, so S0a–S0d
+  left a **truthfulness regression** that this acceptance batch must fix.
+  Ruling: remove the two `column="strategy"` nodes and every edge with a
+  `strategy_1` / `strategy_2` endpoint, and remove the three strategy-only
+  observation nodes that exist solely to feed them (`option_plans` input,
+  `premium_ratio` and `advisor_score` factors) plus their edges. The result
+  is zero `column="strategy"` nodes, satisfying the frozen gate literally.
+
+- **R2 — the SSE / Iris event fabric stays byte-for-byte (§16.3.2).**
+  `GRAPH_VERSION = "iris-p2-events-v1"` in `iris_view.py` and
+  `packages/store/src/athena_store/strategy_events.py`, the event store,
+  the SSE route, `console.py` JS polling and `render_graph`'s generic
+  `data-node-id` lookup are transport, not a node list: no live emitter
+  targets the removed ids in a zero-strategy base, so no animation code
+  changes. `snapshot()` stays verbatim — its `iv_marks` / `advisor_signals`
+  counts become read-only orphan-table reads registered in §21 (no table
+  drop). No **new** Iris node, edge, table or IBKR change (§16.4); those are
+  S1+ work. `render_graph`'s copy note stays.
+
+- **R3 — exact node / edge delta (removal only).** Removed nodes:
+  `option_plans`, `premium_ratio`, `advisor_score`, `strategy_1`,
+  `strategy_2` (5 of 20). Removed edges: the 9 with a `strategy_1` /
+  `strategy_2` endpoint plus `options-premium`, `positions-score`,
+  `premium-advisor`, `score-advisor` — i.e. every edge touching a removed
+  node. Kept nodes (15): `news`, `calendar`, `daily_bars`, `price_ticks`,
+  `vix`, `positions` (inputs); `news_sentiment`, `event_tags`,
+  `price_location`, `realized_vol`, `regime_context` (read-only observation
+  factors); `drafts`, `approval`, `orders` (actions); `operator_direct`
+  (direct). Kept edges (9) are all data/observation/approval/execution/
+  direct flows with both endpoints in the kept set. `_node_states` drops the
+  five removed keys; its remaining `snap[...]` reads are unchanged.
+
+- **R4 — orphan-table debt register, no table drops.** §21 lists every table
+  with zero live writers (`iv_marks`, `chain_marks`, `option_plans`,
+  `option_choices`, `mock_signals`, `advisor_signals`, `rv_marks`,
+  `forecast_marks`, `symbol_phases`, …) with its creating migration and the
+  batch that orphaned it. No `DROP TABLE`, no new migration, no backfill, no
+  engine restart, and `backup.TABLES` is **not** trimmed: it still snapshots
+  those tables until S1+ defines the SMA data model (§16.3.4). A static
+  guard pins the migration count at 53 and proves no `DROP TABLE` exists in
+  `migrations/`.
+
+- **R5 — `news_read.py` stale copy is copy-only debt, now closed.** Its
+  docstring still says "all 17 wrappers" / "17 readers" / `indicators.py`
+  (S0c §19 registered this). S0e corrects the three lines to the honest
+  census of 12 sites across 6 files. The read-model code (`SOURCE`,
+  `CANONICAL_CTE`, `render()`, `score_sql()`) stays byte-for-byte untouched
+  (§16.3.1, §16.6 R8).
+
+- **R6 — "no strategy modules imported from live cycle" is a scoped static
+  grep.** Live cycle = `paper.py`, `loop.py`, `runtime.py`,
+  `athena_exec/session.py`, `pulse.py`, `tasks.py`, `console.py`. The guard
+  proves zero imports of the 14 S0c-deleted modules + `dsh` / `strategy3`
+  (S0c's whole-tree guard already covers `apps/*/src` + `packages/*/src`),
+  zero strategy emits in `paper.py`, and `runtime.STEPS` still the 5 data
+  steps. Surviving `athena_strategy.drafts` / `.news` / `.pool` imports are
+  the retained approval base and information lens, not strategy modules.
+
+- **R7 — honest test delta and new guards.** `test_iris_p1.py` drops its
+  three removed-node `_node_states` assertions (honest retirement, not a
+  hidden failure). New `test_s0e_acceptance.py` pins: zero
+  `column="strategy"` nodes, zero removed node/edge ids, every edge endpoint
+  real, Iris graph renders strategy-free, zero retired imports in the live
+  cycle, `runtime.STEPS` 5 data steps, migration count 53 with no
+  `DROP TABLE`, `backup.TABLES` unchanged, `news_read` census still 12, and
+  the §21 debt register completeness. Mutation traps: emptying a haystack,
+  reintroducing a strategy node, or adding a `DROP TABLE` must fail.
+
+- **R8 — verification gate and S0 closeout.** Full suite green with an
+  honest count delta; `news_read` AST suite `EXPECTED_SITES = 12`; all 15
+  kept routes smoke-render; compileall; `uv lock --check`; `git diff --check`;
+  wheel 14 modules; ledger machine check; 2/2 mutation traps failing when
+  broken and restoring byte-identically; residual grep proving zero retired
+  settings tokens and zero deleted-module imports in production. S0e is the
+  **last** S0 batch: §12 phases S1–S6 (data layer, Case engine, LiveScanner,
+  similarity canvas, risk/TradeRequest, AI/weekly) each need their own
+  contract and operator approval — **nothing auto-starts** (§16.4, P6
+  precedent).
+
+---
+
 ---
 
 ## 17. S0a delivery record (2026-11-28, `C-20261128-5`)
@@ -835,3 +931,74 @@ trim preserving amendment validation).
 | Explicitly not done | No migration, no table drop, no engine / 7799 restart. S0e debt register covers: orphan tables (`iv_marks`, `chain_marks`, `option_plans`, `option_choices`, `mock_signals`, `advisor_signals`, `symbol_phases`, …), option-flavoured `RiskLimits` fields, `options.py`, simulation replay surface, `drafts.py` strike-menu helpers + dead emitter graph, `news_read.py` "17 readers" docstring copy, and the remaining historical advisor sections in `docs/athena/04` / `13`. |
 | Rollback | `git revert <sha>` restores the retired settings classes / fields, advisor + strategy cards, tactic toggle columns, option-chain caching and the retired tests, and deletes `test_s0d_payload.py`; no migration involved. |
 | Next | **S0e** — zero-strategy acceptance: orphan-table debt register (no table drops), final audit, full suite green, grep proof, ledger + memory. |
+
+---
+
+## 21. S0e debt register and delivery record (2026-11-28, `C-20261128-9`)
+
+### 21.1 Orphan-table debt register (no table drops)
+
+Survey method: list every `CREATE TABLE` in `packages/store/src/athena_store/migrations/`,
+then grep `apps/*/src` + `packages/*/src` for `INSERT INTO <table>` / `UPDATE <table>`.
+A table with **zero live writers** but surviving readers / backup entries is
+registered below. **No `DROP TABLE`, no new migration, no backfill, no engine
+restart** (§16.3.4 / §16.8 R4). `backup.TABLES` is deliberately **not** trimmed:
+it still snapshots the four orphan tables it already listed (`option_plans`,
+`option_choices`, `iv_marks`, `mock_signals`). `chain_marks`,
+`advisor_signals`, `rv_marks` and `forecast_marks` were never in the manifest,
+so no manifest change is needed either. Nothing is dropped until S1+ defines
+the SMA data model.
+
+| Table | Created by | Last live writer | Orphaned by | Remaining reads | Disposition |
+|---|---|---|---|---|---|
+| `iv_marks` | `011_iv_marks.sql` (+`028_iv_method.sql`) | `iv.py` (deleted S0c) | S0c | `iris_view.snapshot` count | Keep; drop with S1+ data model |
+| `chain_marks` | `035_chain_marks.sql` | `session.py` chain caching (retired S0d) | S0d | none | Keep |
+| `option_plans` | `009_option_plans.sql` (+`010_option_multiplier.sql`) | `session.py` chain caching (retired S0d) | S0d | `cockpit.screen_bar` plan lookup (always empty), `backup.TABLES` | Keep |
+| `option_choices` | `014_option_choices.sql` (+`025`, `037`) | `session._store_choices` (deleted S0d) | S0d | `backup.TABLES` | Keep |
+| `mock_signals` | `012_mock_signals.sql` | `mock.py` (deleted S0c) | S0c | `backup.TABLES` | Keep |
+| `advisor_signals` | `051_advisor_signals.sql` | `advisor.py` (deleted S0c) | S0c | `iris_view.snapshot` count; `athena_risk/guardian.py` docstring | Keep |
+| `rv_marks` | `036_rv_marks.sql` | `iv.py` / `sim.py` RV path (deleted S0c) | S0c | none | Keep |
+| `forecast_marks` | `048_forecast_marks.sql` | `forecast.py` (deleted S0c) | S0c | none | Keep |
+| `symbol_phases` | `002_paper.sql` | **still live**: `pool.store_profile`, `drafts.py`, `pages._save_pool_facts` | — (no strategy consumer) | cockpit / pages / snapshot | **Not** orphaned; retained account-level phase rows. Registered because §19 listed it: no writer was removed, so no action. |
+
+Also registered (code / config debt, not tables):
+
+| Item | Orphaned by | Disposition |
+|---|---|---|
+| Option-flavoured `RiskLimits` fields (`min_rv_pctl_new_short`, `min_dte_new`, `max_short_opt_margin_pct`, `otm_floor_pct`, `otm_ceiling_pct`, `wing_z`, `max_spread_pct`, …) | S0d (§16.7 R3) | Retire with `athena_risk` when S5 defines the SMA risk surface. |
+| `options.py` (pure math, zero live callers) | S0d (§16.7 R7) | Delete in S1+ when the SMA case engine owns pricing. |
+| Simulation replay surface (`sim_symbols`, `SIM_SYMBOLS`, `_sim_card`, `sim_targets`, `/api/simulation`, halt/resume/reset, JS polling, `tasks.begin_simulate`) | S0d (§16.7 R9) | Replace with SMA case-library replay in S2/S4. |
+| `drafts.py` strike-menu helpers (`_listed`, `_apply_listed`, `_amend_cap`) and dead `ensure_paper_draft → propose → stage_draft` emitter graph | S0d (§16.8 R8 / §16.7 R8) | Remove with the S5 TradeRequest + approval rewrite. |
+| `cockpit.screen_bar` `option_plans` plan lookup (always empty) | S0d | Remove with the S1+ console rewrite. |
+| Historical advisor sections in `docs/athena/04-settings-and-risk.md` / `13-portfolio-advisor.md` | S0d (§16.7 R6/R10 updated only the two `guidance_symbols` rows) | Rewrite in the S1+ documentation pass; historical decision records stay verbatim. |
+| `test_news_p3_n3.py` / `test_news_p3_backfill.py` docstrings still describing "17 wrappers" / `indicators.py` | S0c (§16.6 R8) | Historical test-suite records of the dark-launch batch; deliberately left verbatim. Only `news_read.py`'s own docstring was corrected in S0e (§16.8 R5). |
+
+### 21.2 S0 closeout
+
+S0e is the **last** S0 batch. §12 phases S1–S6 (data layer → Case engine →
+LiveScanner → similarity/frame canvas → risk/TradeRequest/approval → AI/weekly)
+each require their own contract and operator approval (§16.4, §16.8 R8, P6
+precedent). **Nothing auto-starts.** `test_s0e_acceptance` pins that no S1+
+capability module exists yet.
+
+### 21.3 S0e delivery record (`C-20261128-9`)
+
+**Status**: ✅ S0e shipped on `strategy/sma20-sma50-crossover`. The zero-strategy
+base is accepted; the orphan debt is registered, nothing is dropped, and no S1+
+capability has auto-started. §16.2's S0e row stays frozen; §16.8 R1–R8 were
+written **before** any edit, including the survey finding that §16.2's own
+"Iris has no strategy nodes" gate was still violated.
+
+| Item | Result |
+|---|---|
+| Contract first | §16.8 R1–R8 written pre-implementation after a read-only survey of all 40 created tables, their live writers, `iris_view.NODES` / `EDGES`, the 7 live-cycle modules, `backup.TABLES`, `news_read.py` docstring and the migration count. |
+| Gate violation found and fixed (R1/R3) | `iris_view.NODES` still drew `strategy_1` ("V2-S1 · NFR Wheel") and `strategy_2` ("V2-S2 · Advisor / Manage") as `configured / current opening path`, though S0c deleted both engines and S0d retired the advisor config. Removed 5 strategy-era nodes (`option_plans`, `premium_ratio`, `advisor_score`, `strategy_1`, `strategy_2`) and 11 edges; kept 15 nodes / 9 edges (data → observation, drafts → approval → orders, operator-direct). Zero `column="strategy"` nodes. |
+| Event fabric untouched (R2) | `GRAPH_VERSION = "iris-p2-events-v1"` in `iris_view.py` + `strategy_events.py`, event store, SSE route, `console.py` JS, `render_graph`'s generic `data-node-id` lookup and `snapshot()` all byte-for-byte. No new node, edge, table, migration or IBKR change (§16.4). |
+| Orphan debt (R4 / §21.1) | 8 tables with zero live writers registered with creating migration, orphaning batch and remaining reads; `symbol_phases` explicitly **not** orphaned (retained writers). Plus 7 code/config debt items. **No `DROP TABLE`, no new migration, no backfill, no engine restart**; `backup.TABLES` unchanged (4 orphans were already listed, 4 never were). |
+| Canonical news (R5) | `news_read.py` docstring's "17 readers" / "all 17 wrappers" / `indicators.py` copy corrected to the honest 12-site census; the activation-batch 17-site parity sweep is preserved as history. `SOURCE = CANONICAL`, CTE, `render()`, `score_sql()` byte-for-byte untouched; AST suite still `EXPECTED_SITES = 12`. Test-suite docstrings from the dark-launch batch stay verbatim. |
+| Live cycle (R6) | Zero retired-module imports in `paper.py` / `loop.py` / `runtime.py` / `pulse.py` / `tasks.py` / `session.py`; zero strategy emits in `paper.py`; `runtime.STEPS` still `("Session","Bars","News","Drafts","Backup")`; retained `athena_strategy.drafts` / `.news` approval+news imports intact. |
+| Honest test delta | Full suite **1032/1032 OK (skipped=1)** from 1010/1010 (skipped=1) = **+22**: exactly the 22 new `test_s0e_acceptance.py` guards. `test_iris_p1.test_node_states_are_honest_for_empty_data` retired 3 removed-node copy assertions and gained 5 absence assertions **within the same test** — no `Ran` change, no hidden failure. `news_read` AST suite **44/44** with `EXPECTED_SITES = 12`; S0* focused **88/88**; all 15 kept routes smoke-render (18/18 `test_s0c_zero_strategy`). |
+| Verification | Full suite 1032/1032; AST 44/44; focused S0* 88/88; 15/15 route smoke; compileall OK; `uv lock --check` 29 packages; `git diff --check` clean; wheel (`athena_strategy_nfr`) 14 modules with zero retired modules; strict residual grep ZERO retired settings tokens / retired class names / advisor helpers / `strategy_1` / `strategy_2` / `V2-S1` / `V2-S2` in `apps/*/src` + `packages/*/src`; 2/2 mutation traps failed when broken (3 failures / 1 failure) and restored byte-identically (SHA-256 match); ledger machine check 146/146. |
+| Explicitly not done | No table drop, no trim of `backup.TABLES`, no new Iris node/edge, no S1+ capability (pinned by `test_s0e_acceptance.TestCanonicalNewsAndS0Closeout.test_s1_capability_modules_do_not_exist`), no engine / 7799 restart. |
+| Rollback | `git revert <sha>` restores the 5 Iris nodes, 11 edges and their `_node_states` entries, the `news_read.py` docstring, and deletes `test_s0e_acceptance.py`; no migration involved. |
+| Next | **S1–S6** per §12, each with its own contract + operator approval. Nothing auto-starts. |

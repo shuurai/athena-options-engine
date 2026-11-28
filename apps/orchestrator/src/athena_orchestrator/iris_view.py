@@ -53,47 +53,37 @@ class Edge:
     flow: str
 
 
+# S0e (booklet 16 §16.8 R1/R3): the five strategy-era nodes are gone. The
+# wheel / advisor engines were deleted in S0c and their config retired in S0d;
+# a zero-strategy base draws only data inputs, read-only observation factors,
+# the approval/execution path and operator-direct. No new node is added (§16.4).
 NODES: tuple[Node, ...] = (
     Node("news", "News", 30, 70, column="input"),
     Node("calendar", "Calendar", 30, 150, column="input"),
     Node("daily_bars", "Daily bars · 52W", 30, 230, column="input"),
     Node("price_ticks", "Delayed price prints", 30, 310, column="input"),
     Node("vix", "VIX / VIX9D family", 30, 390, column="input"),
-    Node("option_plans", "Option plans", 30, 470, column="input"),
     Node("positions", "Held positions", 30, 550, column="input"),
     Node("news_sentiment", "Sentiment / NEWS_WASH", 320, 70, column="factor"),
     Node("event_tags", "Event / earnings tags", 320, 150, column="factor"),
     Node("price_location", "52W position / rails", 320, 230, column="factor"),
     Node("realized_vol", "RV20 / RV percentile", 320, 310, column="factor"),
     Node("regime_context", "Regime context", 320, 390, column="factor"),
-    Node("premium_ratio", "Premium ratio rank", 320, 470, column="factor"),
-    Node("advisor_score", "Advisor score", 320, 550, column="factor"),
-    Node("strategy_1", "V2-S1 · NFR Wheel", 610, 190, column="strategy"),
-    Node("strategy_2", "V2-S2 · Advisor / Manage", 610, 370, column="strategy"),
     Node("drafts", "Existing drafts", 900, 190, column="action"),
     Node("approval", "Human approval", 900, 330, column="action"),
     Node("orders", "Orders / fills", 900, 470, column="action"),
     Node("operator_direct", "Operator direct paths", 900, 610, column="direct"),
 )
 
+# S0e (§16.8 R3): every edge touching a removed node is gone. The surviving
+# flows are data → observation, drafts → approval → orders, and operator-direct.
 EDGES: tuple[Edge, ...] = (
     Edge("news-sentiment", "news", "news_sentiment", "data"),
-    Edge("news-strategy", "news_sentiment", "strategy_1", "factor"),
     Edge("calendar-tags", "calendar", "event_tags", "data"),
-    Edge("tags-strategy", "event_tags", "strategy_1", "factor"),
     Edge("daily-location", "daily_bars", "price_location", "data"),
     Edge("ticks-location", "price_ticks", "price_location", "data"),
-    Edge("location-strategy", "price_location", "strategy_1", "factor"),
     Edge("daily-rv", "daily_bars", "realized_vol", "data"),
-    Edge("rv-strategy", "realized_vol", "strategy_1", "factor"),
     Edge("vix-regime", "vix", "regime_context", "data"),
-    Edge("regime-strategy", "regime_context", "strategy_1", "factor"),
-    Edge("options-premium", "option_plans", "premium_ratio", "data"),
-    Edge("premium-advisor", "premium_ratio", "strategy_2", "factor"),
-    Edge("positions-score", "positions", "advisor_score", "data"),
-    Edge("score-advisor", "advisor_score", "strategy_2", "factor"),
-    Edge("strategy1-drafts", "strategy_1", "drafts", "action"),
-    Edge("strategy2-drafts", "strategy_2", "drafts", "action"),
     Edge("drafts-approval", "drafts", "approval", "approval"),
     Edge("approval-orders", "approval", "orders", "execution"),
     Edge("direct-orders", "operator_direct", "orders", "direct"),
@@ -326,10 +316,6 @@ def _node_states(snap: dict) -> dict[str, tuple[str, str]]:
             f"{snap['delayed_prints']} delayed prints",
         ),
         "vix": (_state(snap["vix_bars"]), f"{snap['vix_bars']} VIX-family bars"),
-        "option_plans": (
-            _state(snap["iv_marks"]),
-            f"{snap['iv_marks']} premium-ratio marks",
-        ),
         "positions": (
             _state(snap["positions"]),
             f"{snap['positions']} held symbols",
@@ -342,13 +328,6 @@ def _node_states(snap: dict) -> dict[str, tuple[str, str]]:
             "ready" if snap["regime_rows"] else "unknown",
             f"{snap['regime_rows']} regime labels",
         ),
-        "premium_ratio": ("unknown", "not measured IV"),
-        "advisor_score": (
-            "ready" if snap["advisor_rows"] else "unknown",
-            f"{snap['advisor_rows']} today signals",
-        ),
-        "strategy_1": ("configured", "current opening path"),
-        "strategy_2": ("configured", "current management path"),
         "drafts": (
             "ready" if snap["pending"] else "idle",
             f"{snap['pending']} pending",

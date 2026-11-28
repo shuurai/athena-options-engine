@@ -9,11 +9,12 @@ blanked every news reader. The activation batch closed both preconditions on
 the live database — a persisted, idempotent backfill (2,529 legacy rows ->
 1,873 articles / 2,529 associations / 2,529 map rows), the six-item gate re-run
 on the persisted state with ``blocks_n3=False`` / ``unexplained=0``, and a
-17-site legacy-vs-canonical parity sweep with zero diffs. The read model and
-all 17 wrappers are complete and verified here; cutback is one line
-(``SOURCE = LEGACY``) or a git revert.
+17-site legacy-vs-canonical parity sweep with zero diffs. Those 17 wrappers
+were complete and verified here at activation; S0c later retired 5 of them with
+the wheel engine (booklet 16 §16.6 R8), leaving the 12-site census that the
+AST suite now pins. Cutback is one line (``SOURCE = LEGACY``) or a git revert.
 
-One switch (``SOURCE``) controls all 17 readers. ``render()`` prefixes a CTE
+One switch (``SOURCE``) controls the 12 surviving readers. ``render()`` prefixes a CTE
 named ``news_events`` that projects the three canonical tables into the **exact
 legacy column shape**, so every reader keeps its own WHERE / ORDER BY / LIMIT /
 ``(ts AT TIME ZONE 'America/New_York')`` bucketing byte-identical. Setting
@@ -29,8 +30,9 @@ Rulings recorded in §26.1:
 * **R2 (news_score determinism)**: only the canonical ``news_score`` reader gets
   a deterministic tie-break (``ORDER BY ts, sentiment``), requested explicitly
   via ``stable_order=True``. The legacy path returned by ``render`` stays
-  byte-identical (``ORDER BY ts``), and ``indicators.py``'s Decimal loop is
-  untouched.
+  byte-identical (``ORDER BY ts``), and the surviving readers' Decimal
+  handling is untouched (``indicators.py`` and its two ``score_sql`` consumer
+  assertions were retired in S0c).
 
 Column provenance matters. Identity/anchor fields come from the immutable
 legacy map, mutable business fields from the live association:

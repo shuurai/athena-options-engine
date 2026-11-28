@@ -279,10 +279,12 @@ class TestIrisStaticGraph(unittest.TestCase):
         self.assertEqual(states["news_sentiment"][0], "unknown")
         self.assertEqual(states["price_location"][0], "unknown")
         self.assertEqual(states["realized_vol"][0], "unknown")
-        self.assertEqual(states["premium_ratio"][0], "unknown")
-        self.assertEqual(states["strategy_1"][0], "configured")
-        self.assertEqual(states["strategy_2"][0], "configured")
+        self.assertEqual(states["regime_context"][0], "unknown")
         self.assertEqual(states["drafts"][0], "idle")
+        # S0e (§16.8 R1/R3): the retired strategy nodes are not in the graph
+        # and must not be in the state map either.
+        for retired in ("option_plans", "premium_ratio", "advisor_score", "strategy_1", "strategy_2"):
+            self.assertNotIn(retired, states)
 
     def test_no_factor_claims_ready_without_run_evidence(self):
         snap = iris_view.snapshot(_SpyConn(), "U1", standard_payload())
