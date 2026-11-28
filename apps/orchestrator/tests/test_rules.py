@@ -31,7 +31,7 @@ from athena_orchestrator.runtime import (
 )
 from athena_orchestrator.sim import _add_months, duration_for
 from athena_risk import CycleBook, allowed_open, block_reason, block_ticket_reason, book_amount
-from athena_settings.model import AISettings, AgentPrompt, IBSlots, RiskLimits, SettingsPayload, TacticFlags, standard_payload
+from athena_settings.model import AISettings, AgentPrompt, IBSlots, RiskLimits, SettingsPayload, standard_payload
 from athena_settings.prompts import PREDICTION_NAME, default_agents, range_names, resolved_agents
 from athena_settings.repository import SettingsVersion, format_settings, save_settings, set_knob
 from athena_settings.resolve import (
@@ -43,7 +43,6 @@ from athena_settings.resolve import (
     live_allowlist,
     live_settings,
     pick,
-    prediction_token,
     scoring_model,
 )
 from athena_strategy.schemas import parse_response
@@ -690,14 +689,16 @@ class OptionsAndSlotsTest(unittest.TestCase):
         self.assertEqual(next(name for name, preset in PROFILES.items() if preset == paper), "paper")
         changed = paper[:7] + (50,) + paper[8:]
         self.assertIsNone(next((name for name, preset in PROFILES.items() if preset == changed), None))
-        from athena_orchestrator.pages import GRADE_KNOBS, matched_profile
+        # S0d (booklet 16 §16.7 R3/R6): the strategy-grade appetite knobs are
+        # gone. Profile matching now compares only the ten stored risk limits.
+        from athena_orchestrator.pages import matched_profile
 
         self.assertEqual(list(PROFILES), ["defensive", "standard", "harvest", "aggressive", "paper"])
-        for name, knobs in GRADE_KNOBS.items():
-            self.assertEqual(PROFILES[name][5], knobs["dte_min"])
-            self.assertEqual(matched_profile(PROFILES[name], {key: str(value) for key, value in knobs.items()}), name)
-        self.assertEqual(matched_profile(PROFILES["defensive"], {}), "custom")
-        self.assertEqual(matched_profile(PROFILES["paper"], {}), "paper")
+        for name, preset in PROFILES.items():
+            self.assertEqual(matched_profile(preset), name)
+        changed_ten = tuple(value + 1 for value in PROFILES["defensive"])
+        self.assertEqual(matched_profile(changed_ten), "custom")
+        self.assertEqual(matched_profile(PROFILES["paper"]), "paper")
         self.assertNotIn(7, {preset[5] for name, preset in PROFILES.items() if name != "paper"})
 
     def test_a_deadlocked_bar_write_is_tried_again(self) -> None:

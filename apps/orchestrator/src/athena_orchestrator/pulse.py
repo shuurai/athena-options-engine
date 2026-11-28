@@ -507,8 +507,8 @@ def _book_markets() -> dict[str, str]:
         return {}
     found = {}
     for symbol in symbols:
-        flags = settings.tactic_flags.get(symbol.upper())
-        explicit = flags.market if flags is not None and flags.market else ""
+        # S0d: the per-symbol market override now lives in symbol_markets.
+        explicit = settings.symbol_markets.get(symbol.upper(), "")
         found[symbol.upper()] = symbol_market(symbol, explicit)
     return found
 

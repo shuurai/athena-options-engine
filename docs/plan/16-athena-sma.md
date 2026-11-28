@@ -583,6 +583,166 @@ pages the verification gate promises to smoke. These rulings are recorded
   broken and restore byte-identically; residual grep proves zero deleted-module
   imports in production code.
 
+### 16.7 S0d interpretation rulings (2026-11-28, pre-implementation)
+
+The §16.2 S0d row stays frozen. It is the only S0 batch whose verification gate
+demands **"payload migration with its own contract"**, because declared
+`SettingsPayload` fields are stored as jsonb in `settings_versions.payload`. A
+read-only survey of the real dependency graph found five places where the terse
+row conflicts with §16.3 invariants or with earlier S0 rulings. These rulings are
+recorded **before** any S0d edit and are enforced by §20.
+
+- **R1 — payload migration is read-time and migration-free.** No SQL migration,
+  no table drop, no backfill, no engine restart (§16.3.4). `SettingsPayload`
+  declares `model_config = ConfigDict(extra="ignore")` explicitly so the
+  contract is visible and testable: an old stored row carrying retired sections
+  (`strategy`, `prediction`, `advisor`, `tactic_flags`, wash knobs) still loads
+  through `load_active()`, and the retired keys simply disappear on the next
+  `save_settings()` because `model_dump()` emits declared fields only. A single
+  `model_validator(mode="before")` named `_migrate_legacy_payload` replaces the
+  old `_keep_stored_wing`: it (a) copies a legacy `strategy.otm_floor_pct` /
+  `otm_ceiling_pct` into the retained `risk` wing when absent, (b) folds
+  legacy `tactic_flags[*].market` into the new `symbol_markets`, and (c) folds
+  legacy `advisor.guidance_symbols` into the new top-level `guidance_symbols`.
+  All three folds are **read-time, one-way, and never write on load**; a row is
+  rewritten only when an operator saves. `SettingsVersion`, `_payload_of`,
+  `_diff` and `save_settings` need no semantic change. A new
+  `test_s0d_payload.py` pins the load / seed / persist round-trip, old-payload
+  compatibility, retired-key absence, and mutation traps.
+
+- **R2 — declared field set: removed, relocated, kept.** Removed from
+  `SettingsPayload`: `strategy`, `prediction`, `advisor`, `tactic_flags`.
+  Removed classes: `StrategySettings`, `PredictionSettings`,
+  `AdvisorSettings`, `TacticFlags`. Relocated (retained toggles, not new
+  capability): `Market = Literal["us","hk","ca","de"]` with
+  `symbol_markets: dict[str, Market]` (was `TacticFlags.market`), and
+  `guidance_symbols: list[str]` (was `AdvisorSettings.guidance_symbols`, the
+  D110 basket — §16.5 R4 / S0c §16.6 R7 keep this config surface for §5.3).
+  **Kept verbatim**: `privilege`, `global_currency`, `risk`, `ib`, `ai`,
+  `itick`, `notify`, `developer`, `agents` / `AgentPrompt` / `prompts.py` /
+  `sync_standing_agents` (S0c §16.6 R7 already ruled this surface stays),
+  `watchlist`, `data_symbols`, `blocked_symbols`, `extra_accounts`,
+  `account_controls`, `retain_local_days`, `cycle_minutes`, `trigger_lines`,
+  `sim_symbols`. No per-account SMA toggle and no SMA risk fields are added —
+  those are S5 (§16.2). `standard_payload()` / `paper_payload()` still construct
+  `RiskLimits` only.
+
+- **R3 — "option/IV/DTE/tactic flags" means the strategy knobs, not the risk
+  computation layer.** `RiskLimits` stays **byte-for-byte**, and
+  `packages/risk/src/athena_risk/__init__.py` is untouched.
+  `block_reason` / `block_ticket_reason` / `walk_cycle` / `_cycle_reason`,
+  guardian grading and the `decide()` approval gate all read those fields;
+  deleting them would rewrite the risk package, break §16.3.3, and force a
+  rewrite of stored payloads. The `/risk` page keeps its ten limits + wing
+  fields (they are account risk controls and togglable configurations, per the
+  operator requirement quoted in §16.5 R3), but loses the strategy-grade
+  appetite table `GRADE_KNOBS`, `matched_profile`'s knob comparison, the
+  "Strategy" card and all strategy-knob POST parsing. The retired
+  option-flavoured `RiskLimits` fields are **registered as S0e debt** to be
+  retired together with `athena_risk` when S5 defines the SMA risk surface.
+
+- **R4 — `NewsSettings` remaining strategy knobs.** Remove
+  `wash_min_negative`, `wash_window_days`, `wash_sentiment_below`,
+  `fed_window_days`, `earnings_near_days`. Keep the five source toggles
+  (`yahoo`, `finviz`, `fed_calendar`, `msn`, `manual_forward`) and
+  `poll_seconds` — these are information-lens intake controls, not strategy
+  knobs. `news.py`: `tags_from_events` keeps its single `news_read.render()`
+  site (the canonical reader census stays **12**, §16.3.1) but becomes a pure
+  helper with explicit keyword parameters instead of `NewsSettings` reads;
+  `ingest_news` uses documented module constants `EARNINGS_LOOKAHEAD_DAYS` /
+  `FED_LOOKAHEAD_DAYS` for the calendar intake window. §16.5 R3 rejected
+  *hard-coding a private threshold in order to pretend a toggle still exists*;
+  here the whole knob is retired by this ruling and the remaining deterministic
+  data-intake window is a named constant, not a hidden threshold. `/settings`
+  drops the two wash fields; `/drafts` banner and `_weekly_negatives` use their
+  explicit values.
+
+- **R5 — AI / prompt surface kept; forecast + advisor config retired.**
+  `AISettings`, `MODELS`, `normalize_provider`, `resolve.deepseek_token` /
+  `scoring_model`, `prompts.py`, `agents`, `AgentPrompt` and
+  `sync_standing_agents` all stay (§16.5 R4, S0c §16.6 R7, §5.3).
+  `PredictionSettings` and `resolve.prediction_token` retire with the already
+  removed `/prediction` route. `AdvisorSettings` retires; its D110 basket
+  relocates to `guidance_symbols` (R2) and gets a small retained
+  "Market guidance" card in `/settings`. `KNOBS` shrinks to surviving
+  sections (`max_contracts`, `poll_seconds`, `draft_ttl`); `format_settings`
+  and the Telegram `/settings` help text stop naming `roll_dte`,
+  `profit_take_pct` and `wash_min_negative`.
+
+- **R6 — settings / risk / universe UI trim.** `/settings`: advisor card →
+  guidance card, wash knobs removed, sim-picker and AI / IB / notify /
+  developer / trigger-lines / VIX cards unchanged. `/risk`: "Strategy" card,
+  `GRADE_KNOBS`, `PROFILE_LABELS` grade appetite and `PREVIEW_FIELDS` removed;
+  `settings_note` diffs `risk` only; profile matching compares the ten stored
+  limits. `console.applyGrade` drops the `data-grade` knob fill but keeps the
+  ten-limit fill. `/universe`: tactic toggle columns (`Intent`, `Long`,
+  `May buy`, `CSP`, `CC`, `Strangle`) and their POST actions retire; the
+  market override stays and moves to `symbol_markets`. `pages._pool_row`,
+  `_nearest_offset`, `_rank_text`, `cockpit` / `console` / `backfill`
+  `settings.strategy.*` reads become strategy-free constants or explicit
+  parameters. `_INTENT_LABELS` stays as pure presentation data for the
+  retained data-only position heatmap (S0c route-smoke regression). Iris's
+  "Strategy 2 evidence" advisor card and `_advisor_report` retire with the
+  advisor config — S0c already fed them an empty `signals` dict — and the
+  three `test_iris_p1.py` copy assertions retire with them (honest delta).
+
+- **R7 — option chain caching retires with the option strategy.**
+  `session.py` no longer calls `_cache_strangles` / `_record_chain_marks` in
+  `run_session`, and `cache_symbol_chain`, `record_chain_snapshot`,
+  `chain_names`, `_stored_rv` and their option-plan SQL go with them;
+  `tasks._run_simulate` drops the `cache_symbol_chain` step. `options.py`
+  stays as a pure math module with no live callers (S0e debt, no table drop).
+  Chain/IV orphan tables remain for the S0e debt register.
+
+- **R8 — `drafts.py` "surgical trim" is bounded.** §16.1 calls for removing its
+  wheel-tactic / option-plan / IV-rank internals. S0c already made the module
+  import-safe; S0d removes the remaining `TacticFlags` coupling (`_tactic_on`
+  becomes a strategy-free pure rule) and the dead `_stored_iv_rank` stub. The
+  `_listed` / `_apply_listed` / `_amend_cap` strike-menu helpers still back
+  `apply_amend` / `amend_view` validation and are **registered as S0e debt**
+  rather than deleted here: removing them in S0d would silently drop amendment
+  validation, which §16.3.3 forbids. The public
+  approval API (`decide`, `draft_facts`, `amend_view`, `apply_amend`,
+  `issue_link`, `use_link`, `expire_pending`, `cash_comparison_view`,
+  `format_risk_block_detail`, `last_tradeable_price`) and the account-isolation
+  / risk / cash math stay byte-for-byte (§16.3.3). The now-dead
+  `ensure_paper_draft → propose → stage_draft` emitter graph is **registered
+  as S0e debt**: removing it in S0d would retire the real-Postgres workflow
+  regressions that prove account isolation, which is S0e's acceptance job, not
+  S0d's payload job. No live cycle imports it (proved in §19).
+
+- **R9 — simulation replay surface stays; §19's "sim-picker card" note is
+  superseded.** §16.6 R1 kept `sim.py` as orphan data infrastructure. The
+  replay controls (`sim_symbols`, `SIM_SYMBOLS`, `_sim_card`, `sim_targets`,
+  `/api/simulation`, `sim-halt` / `sim-resume` / `sim-reset`, JS polling,
+  `tasks.begin_simulate`) form one coherent data-infrastructure unit that has
+  zero strategy imports. Removing only the card would leave the rest
+  unconfigurable; removing all of it is S0e's orphan-table cleanup. Ruling:
+  **keep it all in S0d**, correct the §19 "Next" line's planning note here
+  (delivery records stay verbatim), and register the whole replay surface as
+  S0e debt.
+
+- **R10 — honest test delta and verification gate.** `test_settings_layout.py`
+  is aligned (its stale `def _prediction_page` split marker is corrected and
+  its "no new Settings field" assertion becomes "no new migration + retained
+  `guidance_symbols`"). `test_guidance_basket.py` switches from
+  `AdvisorSettings()` to `standard_payload().guidance_symbols` and from
+  `_posted_advisor` / `_advisor_card` to their retained replacements; the two
+  `docs/athena/04` / `13` rows are updated to the new field name.
+  `test_rules.py` and `test_workflows.py` drop retired strategy / tactic /
+  prediction assertions; `test_workflows.py` keeps its `decide()` / account
+  isolation / no-orders-without-approval regressions. New
+  `test_s0d_payload.py` adds the payload-contract guards + mutation traps;
+  `test_s0c_zero_strategy.py` gains an assertion that the four retired
+  sections are absent from `SettingsPayload.model_fields`. Verification:
+  full suite green with an honest count delta, `test_settings_layout` aligned,
+  `news_read` AST suite still `EXPECTED_SITES = 12`, all 15 kept routes
+  smoke-render, compileall, `uv lock --check`, `git diff --check`, wheel,
+  ledger machine check, 2/2 mutation traps failing when broken and restoring
+  byte-identically, and a residual grep proving zero `.strategy` /
+  `.advisor` / `.prediction` / `.tactic_flags` / `TacticFlags` /
+  `GRADE_KNOBS` references in `apps/*/src` + `packages/*/src`.
+
 ---
 
 ## 17. S0a delivery record (2026-11-28, `C-20261128-5`)
@@ -645,3 +805,33 @@ deleted-module imports anywhere in production.
 | Explicitly not done | No migration, no table drop, no engine / 7799 restart. Orphan tables (`iv_marks`, `chain_marks`, `option_plans`, `option_choices`, `mock_signals`, `advisor_signals`, `symbol_phases`, …) left for the S0e debt register. `news_read.py`'s docstring still says "17 readers" / "indicators.py" — copy-only S0d debt; the read-model code is untouched per R8. |
 | Rollback | `git revert <sha>` restores the 14 modules, the 8-step cycle, the 7 routes and the retired tests, and deletes `test_s0c_zero_strategy.py`; no migration involved. |
 | Next | **S0d** — settings / prompts surface trim (strategy fields, `NewsSettings` wash knobs, sim-picker card, stale read-model copy) per §16.2. |
+
+---
+
+## 20. S0d delivery record (2026-11-28, `C-20261128-8`)
+
+**Status**: ✅ S0d shipped on `strategy/sma20-sma50-crossover`. The declared
+settings payload is now strategy-free, with a read-time migration contract that
+needs no SQL migration, no backfill and no engine restart. §16.2's S0d row stays
+frozen; §16.7 R1–R10 were written **before** any edit and R6/R8 were revised
+during implementation (advisor evidence card retirement; bounded `drafts.py`
+trim preserving amendment validation).
+
+| Item | Result |
+|---|---|
+| Contract first | §16.7 R1–R10 written pre-implementation: read-time `extra="ignore"` payload migration; declared field set; `RiskLimits` / `athena_risk` untouched; `NewsSettings` trim; AI/prompt surface kept; settings/risk/universe UI trim; option-chain caching retired; bounded `drafts.py` trim; simulation replay surface kept (§19 "sim-picker card" note superseded); honest test delta + verification gate. |
+| Payload migration (R1) | `SettingsPayload.model_config = ConfigDict(extra="ignore")`; one `model_validator(mode="before")` named `_migrate_legacy_payload` folds legacy `strategy.otm_floor_pct` / `otm_ceiling_pct` into `risk` when absent, `tactic_flags[*].market` into `symbol_markets`, and `advisor.guidance_symbols` into `guidance_symbols`. All folds are read-time, one-way, never write on load. Old rows still load through `load_active()`; retired keys vanish on the next `save_settings()` because `model_dump()` emits declared fields only. No SQL migration, no table drop, no backfill, no engine restart. |
+| Removed (R2) | `StrategySettings`, `PredictionSettings`, `AdvisorSettings`, `TacticFlags` classes; declared fields `strategy`, `prediction`, `advisor`, `tactic_flags`; `resolve.prediction_token`; `NewsSettings` five strategy knobs (`wash_min_negative`, `wash_window_days`, `wash_sentiment_below`, `fed_window_days`, `earnings_near_days`). |
+| Relocated / kept (R2) | `Market = Literal["us","hk","ca","de"]` + `symbol_markets` (was `tactic_flags[*].market`); `GUIDANCE_BASKET` + `guidance_symbols` (D110 basket, was `advisor.guidance_symbols`). Kept verbatim: `privilege`, `global_currency`, `risk`, `ib`, `ai`, `itick`, `notify`, `developer`, `agents` / `AgentPrompt` / `prompts.py` / `sync_standing_agents`, `watchlist`, `data_symbols`, `blocked_symbols`, `extra_accounts`, `account_controls`, `retain_local_days`, `cycle_minutes`, `trigger_lines`, `sim_symbols`. `standard_payload()` / `paper_payload()` still build `RiskLimits` only. No SMA toggle / SMA risk fields added (S5). |
+| Risk layer (R3) | `RiskLimits` and `packages/risk/src/athena_risk/__init__.py` byte-for-byte untouched. Option-flavoured risk fields registered as S0e debt (retire with `athena_risk` when S5 defines the SMA risk surface). `/risk` keeps its ten limits + wing; strategy-grade appetite table, threshold preview and "Strategy" card removed; `matched_profile` compares ten stored limits only. |
+| News (R4) | `tags_from_events()` is a pure keyword-argument helper; documented module constants `EARNINGS_LOOKAHEAD_DAYS` / `FED_LOOKAHEAD_DAYS` / `NEWS_WASH_WINDOW_DAYS` / `NEWS_WASH_SENTIMENT_BELOW` / `NEWS_WASH_MIN_NEGATIVE`. Canonical reader census stays **12**; `news.py` has exactly one `news_read.render(` site; `news_read.py` untouched. |
+| Config / copy (R5) | `KNOBS` shrinks to `max_contracts` / `poll_seconds` / `draft_ttl`; `format_settings` and Telegram `/settings` help report only surviving fields. AI resolvers, prompts and standing agents stay. |
+| UI trim (R6) | `/settings`: advisor card → "Market guidance" card; wash inputs removed. `/risk`: strategy card / grade appetite / preview fields / `data-grade` JS fill removed. `/universe`: six tactic toggle columns + POST actions retired; market override moves to `symbol_markets` (retained `enabled` toggle + `market` action stay). Iris "Strategy 2 evidence" card and `_advisor_report` retired with their three copy assertions. `docs/athena/04` / `13` guidance rows updated to `guidance_symbols` (R10). |
+| Chain caching (R7) | `session.py` no longer calls `_cache_strangles` / `_record_chain_marks`; `cache_symbol_chain` / `record_chain_snapshot` / `chain_names` / `_stored_rv` / `_store_choices` block removed; `tasks._run_simulate` drops the chain step. `options.py` stays as a pure math module (S0e debt). |
+| Bounded `drafts.py` trim (R8) | `_tactic_on` becomes a strategy-free pure rule (BUY keeps its env gate); dead `_stored_iv_rank` stub removed. `_listed` / `_apply_listed` / `_amend_cap` **kept** because they still back `apply_amend` / `amend_view` validation (§16.3.3); registered as S0e debt together with the dead `ensure_paper_draft → propose → stage_draft` emitter graph. Public approval API / account isolation / risk math untouched. |
+| Simulation replay (R9) | `sim_symbols`, `SIM_SYMBOLS`, `_sim_card`, `sim_targets`, `/api/simulation`, halt/resume/reset, JS polling and `tasks.begin_simulate` all kept as one coherent data-infrastructure unit; whole surface registered as S0e debt. |
+| Honest test delta | Full suite **1010/1010 OK (skipped=1)** from 967/967 (skipped=1) = **+43**: +42 new `test_s0d_payload.py` guards, +1 new `test_s0c_zero_strategy` retired-sections guard, +1 new `test_guidance_basket` constant guard, −1 retired `test_iris_p1` advisor-report copy test. The two retired `_store_choices` chain-quote regressions in `test_workflows.py` are DB-gated (module-level skip) and contribute 0 "Ran" tests, so they do not move the count. `test_guidance_basket` / `test_rules` / `test_workflows` / `test_iris_p1` / `test_settings_layout` synced per §16.7 R10. `news_read` AST suite **44/44** with `EXPECTED_SITES = 12`. |
+| Verification | Full suite 1010/1010 (skipped=1); AST suite 44/44; S0b+S0c+S0d focused 66/66; all 15 kept routes smoke-render; compileall OK; `uv lock --check` 29 packages; `git diff --check` clean; wheel (`athena_strategy_nfr`) 14 modules with zero retired modules; strict residual grep zero `settings.strategy` / `settings.advisor` / `settings.prediction` / `settings.tactic_flags` / `TacticFlags` / `GRADE_KNOBS` / `PREVIEW_FIELDS` / retired class names / advisor helpers in `apps/*/src` + `packages/*/src`; 2/2 mutation traps failed when broken and restored byte-identically (SHA-256 match); ledger machine check 145/145. |
+| Explicitly not done | No migration, no table drop, no engine / 7799 restart. S0e debt register covers: orphan tables (`iv_marks`, `chain_marks`, `option_plans`, `option_choices`, `mock_signals`, `advisor_signals`, `symbol_phases`, …), option-flavoured `RiskLimits` fields, `options.py`, simulation replay surface, `drafts.py` strike-menu helpers + dead emitter graph, `news_read.py` "17 readers" docstring copy, and the remaining historical advisor sections in `docs/athena/04` / `13`. |
+| Rollback | `git revert <sha>` restores the retired settings classes / fields, advisor + strategy cards, tactic toggle columns, option-chain caching and the retired tests, and deletes `test_s0d_payload.py`; no migration involved. |
+| Next | **S0e** — zero-strategy acceptance: orphan-table debt register (no table drops), final audit, full suite green, grep proof, ledger + memory. |

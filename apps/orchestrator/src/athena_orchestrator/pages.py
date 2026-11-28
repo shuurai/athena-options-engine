@@ -35,7 +35,6 @@ from athena_settings.model import (
     AccountSwitches,
     RiskLimits,
     SettingsPayload,
-    TacticFlags,
     TriggerLine,
     normalize_provider,
 )
@@ -52,7 +51,12 @@ from athena_settings.resolve import (
 from athena_strategy.classifiers import CLASSIFIER_BADGE, CLASSIFIER_MEANING, CLASSIFIERS, clean_classifiers
 from athena_strategy.drafts import AmendError, amend_view, apply_amend, decide
 from athena_strategy.tags import tag_color
-from athena_strategy.news import dismiss_event, ingest_url
+from athena_strategy.news import (
+    NEWS_WASH_SENTIMENT_BELOW,
+    NEWS_WASH_WINDOW_DAYS,
+    dismiss_event,
+    ingest_url,
+)
 from athena_strategy.pool import clean_symbol
 from athena_strategy.types import NEWS_TYPE_BADGE, NEWS_TYPE_MEANING
 
@@ -60,22 +64,6 @@ from athena_strategy.types import NEWS_TYPE_BADGE, NEWS_TYPE_MEANING
 # rather than imported so pages stays a leaf module.
 log = logging.getLogger("athena")
 
-PROFILE_LIMITS = (
-    "max_symbol_pct_nav",
-    "cash_reserve_pct",
-    "daily_loss_halt_pct",
-    "max_contracts_per_symbol",
-    "min_rv_pctl_new_short",
-    "min_dte_new",
-    "max_position_per_symbol",
-    "max_orders_per_day",
-    "max_short_opt_margin_pct",
-    "earnings_blackout_days",
-)
-FORM_LIMITS = (
-    "max_symbol", "cash", "halt", "contracts", "min_rv", "min_dte",
-    "position", "max_orders", "margin", "blackout",
-)
 PROFILES = {
     "defensive": (10, 40, 3, 1, 60, 30, 0, 4, 30, 10),
     "standard": (20, 30, 5, 3, 50, 30, 0, 8, 50, 7),
@@ -83,43 +71,9 @@ PROFILES = {
     "aggressive": (35, 15, 8, 4, 30, 14, 0, 12, 60, 5),
     "paper": (25, 20, 8, 5, 40, 21, 20000, 6, 35, 7),
 }
-# Appetite beyond the ten limits. A grade click writes these with the tuple.
-# Measurement knobs stay out, so the reading does not change with the grade.
-GRADE_KNOBS = {
-    "defensive": {
-        "dte_min": 30, "dte_target": 45, "dte_max": 60,
-        "csp_delta_lo": 0.08, "csp_delta_target": 0.16, "csp_delta_hi": 0.25,
-        "cc_delta_target": 0.20, "strangle_delta_target": 0.16,
-        "profit_take_pct": 40, "otm_floor_pct": 8, "otm_ceiling_pct": 0,
-        "chain_band_pct": 35, "max_bucket": 20, "max_assign": 25,
-        "min_cash_after": 25, "assign_delta": 0.20,
-    },
-    "standard": {
-        "dte_min": 30, "dte_target": 35, "dte_max": 45,
-        "csp_delta_lo": 0.10, "csp_delta_target": 0.25, "csp_delta_hi": 0.40,
-        "cc_delta_target": 0.30, "strangle_delta_target": 0.28,
-        "profit_take_pct": 50, "otm_floor_pct": 5, "otm_ceiling_pct": 40,
-        "chain_band_pct": 25, "max_bucket": 35, "max_assign": 40,
-        "min_cash_after": 15, "assign_delta": 0.30,
-    },
-    "harvest": {
-        "dte_min": 30, "dte_target": 35, "dte_max": 45,
-        "csp_delta_lo": 0.15, "csp_delta_target": 0.30, "csp_delta_hi": 0.40,
-        "cc_delta_target": 0.35, "strangle_delta_target": 0.30,
-        "profit_take_pct": 65, "otm_floor_pct": 4, "otm_ceiling_pct": 20,
-        "chain_band_pct": 25, "max_bucket": 30, "max_assign": 35,
-        "min_cash_after": 15, "assign_delta": 0.30,
-    },
-    "aggressive": {
-        "dte_min": 14, "dte_target": 21, "dte_max": 35,
-        "csp_delta_lo": 0.20, "csp_delta_target": 0.35, "csp_delta_hi": 0.45,
-        "cc_delta_target": 0.40, "strangle_delta_target": 0.35,
-        "profit_take_pct": 45, "otm_floor_pct": 3, "otm_ceiling_pct": 15,
-        "chain_band_pct": 20, "max_bucket": 45, "max_assign": 50,
-        "min_cash_after": 8, "assign_delta": 0.40,
-    },
-}
-PREVIEW_FIELDS = ("rv_high_pctl", "rv_low_pctl", "rv_window", "ivr_min_samples")
+# S0d: the strategy-grade appetite table and the threshold preview fields
+# retired with the strategy settings (booklet 16 §16.7 R3/R6). A profile click
+# now fills only the ten stored risk limits.
 PROFILE_LABELS = {"harvest": "Harvest"}
 PROFILE_COPY = {
     "defensive": "Farthest strike and the most cash.",
@@ -128,6 +82,12 @@ PROFILE_COPY = {
     "aggressive": "Shorter dates and more orders.",
     "paper": "Acceptance limits. Approve still applies.",
 }
+# S0d: documented replacements for the retired strategy measurement knobs
+# (booklet 16 §16.7 R6). No operator toggle is claimed.
+IVR_MIN_SAMPLES = 20
+REGIME_INDEX = "SPY"
+EVENT_WINDOW_FROM = -7
+EVENT_WINDOW_TO = 10
 
 
 def shown_profile(name: str) -> str:
@@ -135,25 +95,12 @@ def shown_profile(name: str) -> str:
     return "harvest" if name == "income" else name
 
 
-def matched_profile(ten: tuple, posted: dict[str, str]) -> str:
-    """The grade whose limits and appetite match. Anything else is custom."""
-    name = next((item for item, preset in PROFILES.items() if preset == ten), None)
-    if name is None:
-        return "custom"
-    for key, expected in GRADE_KNOBS.get(name, {}).items():
-        raw = posted.get(key, "")
-        if raw == "":
-            return "custom"
-        try:
-            got = float(raw) if isinstance(expected, float) else int(float(raw))
-        except ValueError:
-            return "custom"
-        if isinstance(expected, float):
-            if abs(got - expected) > 1e-6:
-                return "custom"
-        elif got != expected:
-            return "custom"
-    return name
+def matched_profile(ten: tuple) -> str:
+    """The grade whose ten risk limits match. Anything else is custom.
+
+    S0d: strategy-grade appetite knobs are gone (booklet 16 §16.7 R3/R6).
+    """
+    return next((name for name, preset in PROFILES.items() if preset == ten), "custom")
 PHASES = (
     ("P1", "Warning", "Watchlist and IV"),
     ("P2", "Panic", "Strangle bias"),
@@ -570,7 +517,7 @@ def _draft_sub(conn, symbol: str, contracts, expiry, put_limit, call_limit, limi
     spot, _change, _tone = _closes(conn, symbol)
     if spot != DASH:
         parts.append(f"Spot {escape(spot)}")
-    rank = _rank_text(conn, symbol, settings.strategy.ivr_min_samples)
+    rank = _rank_text(conn, symbol, IVR_MIN_SAMPLES)
     if rank != DASH:
         parts.append(f"IVR {escape(rank)}")
     if isinstance(expiry, date):
@@ -734,8 +681,8 @@ def _draft_banner(conn, account: str) -> str:
     offset = _nearest_offset(conn, list(settings.watchlist), settings)
     if offset is not None:
         parts.append(f"Nearest event T{offset:+d}")
-    below = settings.news.wash_sentiment_below
-    start = datetime.now(UTC) - timedelta(days=settings.news.wash_window_days)
+    below = NEWS_WASH_SENTIMENT_BELOW
+    start = datetime.now(UTC) - timedelta(days=NEWS_WASH_WINDOW_DAYS)
     densest = ("", 0)
     for symbol in settings.watchlist:
         count = conn.execute(
@@ -748,7 +695,7 @@ def _draft_banner(conn, account: str) -> str:
         if count > densest[1]:
             densest = (symbol, count)
     if densest[1]:
-        parts.append(f"{densest[0]} {densest[1]} neg / {settings.news.wash_window_days}d")
+        parts.append(f"{densest[0]} {densest[1]} neg / {NEWS_WASH_WINDOW_DAYS}d")
     if not parts:
         return ""
     return f'<div class="banner">{escape(" · ".join(parts))}</div>'
@@ -766,8 +713,9 @@ def _strike_text(value) -> str:
 def _news(conn, account: str, query: dict, note: str = "") -> dict:
     settings = load_active(conn, account) if account else None
     symbols = list(settings.watchlist) if settings else []
-    below = settings.news.wash_sentiment_below if settings else -0.3
-    window = settings.news.wash_window_days if settings else 3
+    # S0d: wash thresholds are documented pure constants, not settings knobs.
+    below = NEWS_WASH_SENTIMENT_BELOW
+    window = NEWS_WASH_WINDOW_DAYS
     start = datetime.now(UTC) - timedelta(days=window)
     densest = ("", 0)
     for symbol in symbols:
@@ -888,9 +836,9 @@ def _universe(conn, account: str, query: dict, note: str = "") -> dict:
     rows = [_pool_row(conn, account, settings, symbol) for symbol in page]
     body_rows = "".join(rows)
     if not body_rows and offset == 0:
-        body_rows = '<tr><td colspan="16">The watchlist is empty.</td></tr>'
+        body_rows = '<tr><td colspan="11">The watchlist is empty.</td></tr>'
     if offset == 0:
-        body_rows += '<tr id="pool-empty" hidden><td colspan="16">No symbols match.</td></tr>'
+        body_rows += '<tr id="pool-empty" hidden><td colspan="11">No symbols match.</td></tr>'
     if _wants_rows(query):
         return _fragment(body_rows, more, nxt)
     classifier_options = "".join(
@@ -942,12 +890,12 @@ def _universe(conn, account: str, query: dict, note: str = "") -> dict:
         f"{_sort_th('Symbol', 'symbol')}{_sort_th('Price', 'price')}{_sort_th('1D %', 'change')}"
         f"<th>52w</th>{_sort_th('Mkt cap', 'cap')}"
         "<th>Market</th><th>Classifiers</th><th>IVR</th><th>Phase</th>"
-        "<th>Intent</th><th>Long</th><th>May buy</th><th>Enabled</th><th>CSP</th><th>CC</th><th>Strangle</th><th></th></tr></thead>"
+        "<th>Enabled</th><th></th></tr></thead>"
         f"<tbody>{body_rows}</tbody></table></div></div>"
     )
     return _html(
         "Universe",
-        "The pool Athena screens every day for NFR tactics. Only enabled symbols generate drafts. Toggles apply immediately (audited).",
+        "The watchlist used for data intake. Disabled names stay stored and are skipped. Changes apply immediately (audited).",
         body,
         [("ok", f"{len(symbols)} IN POOL")],
         _REFRESH,
@@ -1035,7 +983,8 @@ def _book_page(conn, account: str, query: dict) -> dict:
     note_view(watch_symbols(conn, account), account)
     if not panel_enabled():
         return _html("Heatmap", "Charts are off.", '<div class="card"><p>Charts are off.</p></div>', [("info", "panel off")])
-    intents = {symbol.upper(): flags.intent for symbol, flags in settings.tactic_flags.items()}
+    # S0d: tactic intents retired; the heatmap keeps its pure bucket labels.
+    intents: dict[str, str] = {}
     position_rows = _position_rows(conn, account)
     heatmap = _position_heatmap(position_rows, intents)
     currency = report_currency(conn, account)
@@ -1436,11 +1385,8 @@ def _iris_page(conn, account: str, query: dict) -> dict:
     if not account:
         return _html("Iris", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
     settings = load_active(conn, account)
-    rows = _position_rows(conn, account)
-    # S0c: advisor.today_signals retired; the report renders with no signals.
-    day = datetime.now(HKT).date()
-    signals: dict = {}
-    report = _advisor_report(conn, account, settings, rows, signals, day)
+    # S0d: the advisor evidence card retired with the advisor config. The graph,
+    # guardian band, regime card and draft rail are the whole page.
     # R7 (D69): a sibling card, never a third column. Read-only observation.
     from athena_orchestrator.guardian_regime import render_card as _regime_card
     from athena_orchestrator import iris_view
@@ -1457,9 +1403,6 @@ def _iris_page(conn, account: str, query: dict) -> dict:
         '<div class="iris-grid">'
         '<div class="iris-main">'
         f"{graph}"
-        '<div class="iris-evidence"><h2>Strategy 2 evidence</h2>'
-        f'<p class="slot-note">Advisor signals and positions are shown as evidence only; actions stay in the single draft rail.</p>'
-        f"{report}</div>"
         f"{guardian}"
         f"{regime}"
         "</div>"
@@ -1467,58 +1410,12 @@ def _iris_page(conn, account: str, query: dict) -> dict:
         "</div>"
         "</div>"
     )
-    enabled = settings.advisor.enabled
-    chips = [
-        ("info", "EVENTS P2"),
-        ("", "ADVISORY" if enabled else "ADVISOR OFF"),
-    ]
+    chips = [("info", "EVENTS P2")]
     return _html(
         "Iris",
-        "Athena's eyes. Follow inputs through factors and strategy boundaries into the one existing draft queue. Connectors move only on real run events.",
+        "Athena's eyes. Follow inputs through factors and risk boundaries into the one existing draft queue. Connectors move only on real run events.",
         body,
         chips,
-    )
-
-
-def _advisor_report(conn, account, settings, rows, signals, day) -> str:
-    adv = settings.advisor
-    if not adv.enabled:
-        return (
-            '<div class="card fill"><h2>Advisor report</h2><div class="scroll-y">'
-            "<p>Advisor is off. Turn it on in Settings → Advisor.</p>"
-            "</div></div>"
-        )
-    acts = [s for s in signals.values() if s.get("action") in {"take_profit", "trim", "close"}]
-    high = max((float(s.get("confidence") or 0.0) for s in acts), default=0.0)
-    tone = "red" if high >= adv.close_conf_threshold else ("amber" if high >= adv.trim_conf_threshold else "green")
-    label = "RISK OFF" if tone == "red" else ("CAUTION" if tone == "amber" else "RISK ON")
-    themes: dict[str, dict] = {}
-    semi = {"NVDA", "AVGO", "MRVL", "MU", "TSM", "AMD", "SOXX", "QQQ"}
-    for row in rows:
-        symbol = row["symbol"]
-        signal = signals.get(symbol) or {}
-        theme = "Semiconductor/AI" if symbol in semi else "Other"
-        entry = themes.setdefault(theme, {"symbols": 0, "actions": 0, "max_conf": 0.0})
-        entry["symbols"] += 1
-        if signal.get("action") in {"take_profit", "trim", "close"}:
-            entry["actions"] += 1
-        entry["max_conf"] = max(entry["max_conf"], float(signal.get("confidence") or 0.0))
-    theme_rows = []
-    for theme, entry in themes.items():
-        theme_tone = "red" if entry["max_conf"] >= adv.close_conf_threshold else ("amber" if entry["max_conf"] >= adv.trim_conf_threshold else "green")
-        theme_rows.append(
-            f'<tr><td>{escape(theme)}</td><td class="mono">{entry["symbols"]}</td>'
-            f'<td class="mono">{entry["actions"]}</td>'
-            f'<td><span class="tag {theme_tone}">{entry["max_conf"]:.2f}</span></td></tr>'
-        )
-    theme_html = "".join(theme_rows) or '<tr><td colspan="4">No positions.</td></tr>'
-    return (
-        '<div class="card fill"><h2>Advisor report</h2><div class="scroll-y">'
-        f'<p><span class="tag {tone}">{escape(label)}</span> '
-        f'<span class="mono">max conf {high:.2f}</span></p>'
-        f'<p>Guidance: {escape(", ".join(adv.guidance_symbols) or "none configured")}</p>'
-        f'<table class="data"><thead><tr><th>Theme</th><th>Positions</th><th>Actions</th><th>Max conf</th></tr></thead><tbody>{theme_html}</tbody></table>'
-        "</div></div>"
     )
 
 
@@ -2331,42 +2228,12 @@ def _post_accounts(conn, account: str, form: dict, actor: str) -> dict:
     return _accounts(conn, account, {}, note)
 
 
-def threshold_preview(field: str, old: int, new: int, before: list[str], after: list[str]) -> str:
-    high_before = before.count("RV_HIGH")
-    high_after = after.count("RV_HIGH")
-    low_before = before.count("RV_LOW")
-    low_after = after.count("RV_LOW")
-    changed = sum(1 for left, right in zip(before, after) if left != right)
-    return "\n".join((
-        f"{field}: {old} → {new}",
-        f"RV_HIGH: {high_before} → {high_after}",
-        f"RV_LOW: {low_before} → {low_after}",
-        f"Symbols changed: {changed}",
-    ))
-
-
 def settings_note(profile: str, before, after) -> str:
-    """Name only the blocks that differ. A profile click that also moves a strategy knob lists both."""
+    """S0d: the risk block is the only section the /risk form can change."""
     parts = []
     if before.risk.model_dump() != after.risk.model_dump():
         parts.append(f"risk {profile}")
-    names = [
-        name for name in type(after.strategy).model_fields
-        if getattr(before.strategy, name) != getattr(after.strategy, name)
-    ]
-    if names:
-        parts.append("strategy " + " ".join(names))
     return " + ".join(parts) if parts else f"risk {profile}"
-
-
-def _preview_thresholds(conn, current, form: dict) -> dict:
-    """S0c: the volatility threshold preview retired with the wheel engine."""
-    del conn, current, form
-    return {
-        "status": 200,
-        "kind": "json",
-        "body": json.dumps({"ok": False, "text": "Threshold preview was retired with the wheel engine (S0c)."}),
-    }
 
 
 def _book_base(conn, account: str) -> str:
@@ -2394,10 +2261,9 @@ def _position_cap_help(book_base: str) -> str:
 
 def _risk(conn, account: str, query: dict, note: str = "") -> dict:
     if not account:
-        return _html("Risk & Strategy", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
+        return _html("Risk", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
     current = load_active(conn, account)
     risk = current.risk
-    strategy = current.strategy
     book_base = _book_base(conn, account)
     display = current.global_currency or "—"
     limits_help = (
@@ -2410,13 +2276,9 @@ def _risk(conn, account: str, query: dict, note: str = "") -> dict:
     viewing = shown_profile(risk.profile)
     for name, values in PROFILES.items():
         on = " on" if viewing == name else ""
-        knobs = GRADE_KNOBS.get(name)
-        grade = ""
-        if knobs:
-            grade = f' data-grade="{escape(json.dumps(knobs), quote=True)}"'
         label = PROFILE_LABELS.get(name, name)
         cards.append(
-            f'<button class="profile{on}" type="button" data-limits="{",".join(str(item) for item in values)}"{grade}>'
+            f'<button class="profile{on}" type="button" data-limits="{",".join(str(item) for item in values)}">'
             f'<div class="name">{escape(label)}</div><div class="desc">{PROFILE_COPY[name]}</div></button>'
         )
     priv = []
@@ -2434,22 +2296,7 @@ def _risk(conn, account: str, query: dict, note: str = "") -> dict:
         '<div class="strategy-scroll">'
         f'<div class="profiles">{"".join(cards)}</div>'
         '<form id="risk-form" method="post" action="/risk" class="risk-cols">'
-        '<div class="card risk-span-5" id="strategy-card"><h2>Strategy</h2>'
-        '<p class="card-lead">NFR tactic shape. Size and halt limits are above. Volatility knobs are on the reading card.</p>'
-        '<div class="form-grid three">'
-        f"{_limit('IVR high', 'ivr_high', strategy.ivr_high, 'A line on the phase chart. It does not tag a symbol.')}"
-        f"{_limit('Screener top N', 'screener_top_n', strategy.screener_top_n, 'How many ranked strikes each table shows.')}"
-        f"{_limit('CSP delta low', 'csp_delta_lo', strategy.csp_delta_lo, 'Puts quieter than this stay off the cash-secured put table.', step='0.01')}"
-        f"{_limit('CSP delta target', 'csp_delta_target', strategy.csp_delta_target, 'The cash-secured put table prefers this delta.', step='0.01')}"
-        f"{_limit('CSP delta high', 'csp_delta_hi', strategy.csp_delta_hi, 'Puts busier than this stay off the cash-secured put table.', step='0.01')}"
-        f"{_limit('CC delta target', 'cc_delta_target', strategy.cc_delta_target, 'Covered calls are ordered by strike, then by distance to this delta.', step='0.01')}"
-        f"{_limit('CC rail position', 'cc_rail_pos', strategy.cc_rail_pos, 'Sell a covered call when price is at least this far up the 63-session channel. Location may also tag the upper rail.', step='0.01')}"
-        f"{_limit('DTE min', 'dte_min', strategy.dte_min, 'Shortest expiry the chain menu will offer.')}"
-        f"{_limit('DTE target', 'dte_target', strategy.dte_target, 'Expiry the chain menu prefers.')}"
-        f"{_limit('DTE max', 'dte_max', strategy.dte_max, 'Longest expiry the chain menu will offer.')}"
-        f"{_limit('Profit take %', 'profit_take_pct', strategy.profit_take_pct, 'Close a short when this percent of the credit is captured.')}"
-        "</div></div>"
-        '<div class="card risk-span-2"><h2>Limits'
+        '<div class="card risk-span-4"><h2>Limits'
         '<span><button class="help-q" type="button" data-cmd="help-q" aria-label="About book currency" '
         f'data-help="{escape(limits_help, quote=True)}">?</button></span></h2>'
         '<div class="form-grid">'
@@ -2493,41 +2340,26 @@ def _risk(conn, account: str, query: dict, note: str = "") -> dict:
     else:
         chips.append(("", "BOOK —"))
     return _html(
-        "Risk & Strategy",
-        "Pick a profile to fill the limits, then save. Strategy knobs are on this page. Privilege does not change.",
+        "Risk",
+        "Pick a profile to fill the limits, then save. Privilege does not change.",
         body,
         chips,
     )
 
 
-def _advisor_card(current) -> str:
-    adv = current.advisor
-    symbols = ", ".join(adv.guidance_symbols)
+def _guidance_card(current) -> str:
+    """S0d: retained D110 market-guidance toggle (booklet 16 §16.7 R5)."""
+    symbols = ", ".join(current.guidance_symbols)
     return (
-        '<div class="card"><h2>Advisor</h2><div class="scroll-y">'
-        '<p class="card-lead">Take-profit and trim signals for the book. Drafts stay pending until you Approve.</p>'
-        f"{_switch('Enabled', 'advisor_enabled', adv.enabled, 'When on, each cycle writes an advisor signal for every held symbol.')}"
-        f"{_field('Guidance symbols', 'Comma-separated symbols the advisor reads as market guidance.', f'<input class=\"input\" name=\"guidance_symbols\" value=\"{escape(symbols)}\" placeholder=\"SPY, QQQ, IWM, EEM, SMH, NVDA\">')}"
-        f"{_limit('Close confidence', 'advisor_close_conf', adv.close_conf_threshold, 'A signal at or above this can stage a close.', '0.01')}"
-        f"{_limit('Trim confidence', 'advisor_trim_conf', adv.trim_conf_threshold, 'A signal at or above this can stage a trim, or a take-profit close.', '0.01')}"
-        f"{_limit('Max confidence', 'advisor_max_conf', adv.max_conf, 'Confidence is capped at this value.', '0.01')}"
-        f"{_limit('Profit-take relief', 'advisor_relief', adv.profit_take_relief_pct, 'Points subtracted from the short-option profit-take threshold when the advisor acts. The threshold does not go below 20.')}"
+        '<div class="card"><h2>Market guidance</h2><div class="scroll-y">'
+        '<p class="card-lead">Risk-on proxies used as market context. Hedge and inverse ETFs stay out.</p>'
+        f"{_field('Guidance symbols', 'Comma-separated symbols read as broad-market guidance.', f'<input class=\"input\" name=\"guidance_symbols\" value=\"{escape(symbols)}\" placeholder=\"SPY, QQQ, IWM, EEM, SMH, NVDA\">')}"
         "</div></div>"
     )
 
 
-def _posted_advisor(form: dict, relief: int) -> tuple[dict, str]:
-    try:
-        close_conf = float((form.get("advisor_close_conf") or [""])[0])
-        trim_conf = float((form.get("advisor_trim_conf") or [""])[0])
-        max_conf = float((form.get("advisor_max_conf") or [""])[0])
-    except ValueError:
-        return {}, "Advisor confidence must be a number."
-    for label, value in (("Close confidence", close_conf), ("Trim confidence", trim_conf), ("Max confidence", max_conf)):
-        if not 0 <= value <= 1:
-            return {}, f"{label} must be 0 to 1."
-    if not trim_conf <= close_conf <= max_conf:
-        return {}, "Trim confidence must be at or below close confidence, and close confidence at or below max confidence."
+def _posted_guidance(form: dict) -> tuple[list[str], str]:
+    """S0d: the D110 basket parser without the retired advisor confidence knobs."""
     symbols: list[str] = []
     raw = (form.get("guidance_symbols") or [""])[0]
     for part in raw.replace(";", ",").split(","):
@@ -2535,17 +2367,10 @@ def _posted_advisor(form: dict, relief: int) -> tuple[dict, str]:
         if not symbol:
             continue
         if not symbol.isalnum() or len(symbol) > 12:
-            return {}, "Guidance symbols must be ticker letters and numbers."
+            return [], "Guidance symbols must be ticker letters and numbers."
         if symbol not in symbols:
             symbols.append(symbol)
-    return {
-        "enabled": _checked(form, "advisor_enabled"),
-        "guidance_symbols": symbols,
-        "close_conf_threshold": close_conf,
-        "trim_conf_threshold": trim_conf,
-        "profit_take_relief_pct": relief,
-        "max_conf": max_conf,
-    }, ""
+    return symbols, ""
 
 
 def _settings(conn, account: str, query: dict, note: str = "") -> dict:
@@ -2590,7 +2415,7 @@ def _settings(conn, account: str, query: dict, note: str = "") -> dict:
         f'<div class="settings-field">{_masked_secret("itick_key", itick_key(current), "iTick API token")}</div>'
         '<button class="btn" type="submit" name="action" value="clear-itick" data-explicit>Clear token</button>'
         f"{_row('Watchlist', _tag(str(len(current.watchlist))), 'How many symbols the universe is watching.')}</div></div>"
-        f"{_advisor_card(current)}"
+        f"{_guidance_card(current)}"
         "</div>"
         '<div class="settings-col">'
         '<div class="card"><h2>Notify</h2><div class="scroll-y">'
@@ -2608,8 +2433,7 @@ def _settings(conn, account: str, query: dict, note: str = "") -> dict:
         f"{_switch('MSN', 'msn', news.msn, 'Pull MSN headlines. Off unless you turn it on.')}"
         f"{_switch('Manual forward', 'manual_forward', news.manual_forward, 'Accept a page you paste in.')}"
         f"{_limit('Poll seconds', 'poll_seconds', news.poll_seconds, 'How often the news sources are checked.')}"
-        f"{_limit('Wash count', 'wash_min_negative', news.wash_min_negative, 'How many negative headlines count as a wash.')}"
-        f"{_limit('Wash window days', 'wash_window_days', news.wash_window_days, 'Those headlines must fall inside this many days.')}</div></div>"
+        '<p class="slot-note">Wash / event thresholds retired with the wheel engine (S0d).</p></div></div>'
         "</div></div>"
         "</form>"
         # §27: second aligned three-column band. Both cards own their POST
@@ -2688,9 +2512,9 @@ def _pool_row(conn, account: str, settings, symbol: str) -> str:
     band, high_pct, low_pct = _year_band(conn, symbol)
     phase, _tags, _tactic = _phase_row(conn, account, symbol)
     name, cap, classifiers, thesis = _pool_profile(conn, account, symbol)
-    rank = _rank_text(conn, symbol, settings.strategy.ivr_min_samples)
+    rank = _rank_text(conn, symbol, IVR_MIN_SAMPLES)
     enabled = symbol.upper() not in {item.upper() for item in settings.blocked_symbols}
-    flags = settings.tactic_flags.get(symbol.upper(), TacticFlags())
+    market = settings.symbol_markets.get(symbol.upper(), "")
     faded = "" if enabled else ' style="opacity:.45"'
     phase_html = f'<span class="tag">{escape(phase)}</span>' if phase else DASH
     price_sort = "" if last == DASH else last
@@ -2710,17 +2534,11 @@ def _pool_row(conn, account: str, settings, symbol: str) -> str:
         f'<td class="mono pool-chg {tone}">{escape(change)}</td>'
         f"{_band_cell(band, high_pct, low_pct)}"
         f"<td class=\"mono\" style=\"color:var(--site-text-3)\">{escape(_cap_text(cap))}</td>"
-        f"<td>{_market_select(symbol, flags.market or '')}</td>"
+        f"<td>{_market_select(symbol, market)}</td>"
         f"<td>{_classifier_badges(classifiers)}</td>"
         f"<td class=\"mono\">{escape(rank)}</td>"
         f"<td>{phase_html}</td>"
-        f"<td>{_intent_select(symbol, flags.intent)}</td>"
-        f"<td>{_toggle(symbol, 'long', flags.long)}</td>"
-        f"<td>{_toggle(symbol, 'may_buy', flags.may_buy is True or (flags.may_buy is None and flags.long and flags.intent != 'income'))}</td>"
         f"<td>{_toggle(symbol, 'enabled', enabled, green=True)}</td>"
-        f"<td>{_toggle(symbol, 'csp', flags.csp)}</td>"
-        f"<td>{_toggle(symbol, 'cc', flags.cc)}</td>"
-        f"<td>{_toggle(symbol, 'strangle', flags.strangle)}</td>"
         f"<td class=\"pool-actions\">{_edit_symbol(symbol, name, cap, classifiers, thesis, last, change, rank, phase)}{_trade_symbol(symbol, last, account)}{_sync_symbol(symbol)}{_remove_symbol(symbol)}</td>"
         "</tr>"
     )
@@ -2738,11 +2556,7 @@ def _seed_universe(conn, account: str, payload: SettingsPayload, actor: str) -> 
 
     payload.watchlist.extend(added)
     for symbol in added:
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        if not flags.market:
-            payload.tactic_flags[symbol] = flags.model_copy(
-                update={"market": symbol_market(symbol)}
-            )
+        payload.symbol_markets.setdefault(symbol.upper(), symbol_market(symbol))
     try:
         save_settings(conn, account, payload, f"console:{actor}", f"universe seed {len(added)}")
     except ValueError as exc:
@@ -2795,8 +2609,7 @@ def _post_universe(conn, account: str, form: dict, actor: str) -> dict:
             from athena_exec.slots import symbol_market
 
             kind = symbol_market(symbol)
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        payload.tactic_flags[symbol] = flags.model_copy(update={"market": kind})
+        payload.symbol_markets[symbol.upper()] = kind
         try:
             save_settings(conn, account, payload, f"console:{actor}", f"universe add {symbol}")
         except ValueError as exc:
@@ -2805,7 +2618,7 @@ def _post_universe(conn, account: str, form: dict, actor: str) -> dict:
     elif action == "remove":
         payload.watchlist = [item for item in payload.watchlist if item.upper() != symbol]
         payload.blocked_symbols = [item for item in payload.blocked_symbols if item.upper() != symbol]
-        payload.tactic_flags.pop(symbol, None)
+        payload.symbol_markets.pop(symbol.upper(), None)
         removed = True
     elif action == "toggle" and field == "enabled":
         blocked = {item.upper() for item in payload.blocked_symbols}
@@ -2818,26 +2631,10 @@ def _post_universe(conn, account: str, form: dict, actor: str) -> dict:
         market = (form.get("market") or [""])[0].strip().lower()
         if market not in {"us", "hk", "ca", "de"}:
             return fail("Market must be US, HK, or CA.")
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        payload.tactic_flags[symbol] = flags.model_copy(update={"market": market})
-        removed = False
-    elif action == "intent":
-        intent = (form.get("intent") or [""])[0]
-        if intent not in {"income", "both", "accumulate"}:
-            return fail("Intent must be Income, Both, or Accumulate.")
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        payload.tactic_flags[symbol] = flags.model_copy(update={"intent": intent})
-        removed = False
-    elif action == "toggle" and field == "may_buy":
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        allowed = flags.may_buy is True or (flags.may_buy is None and flags.long and flags.intent != "income")
-        payload.tactic_flags[symbol] = flags.model_copy(update={"may_buy": not allowed})
-        removed = False
-    elif action == "toggle" and field in {"csp", "cc", "strangle", "long"}:
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        payload.tactic_flags[symbol] = flags.model_copy(update={field: not getattr(flags, field)})
+        payload.symbol_markets[symbol.upper()] = market
         removed = False
     else:
+        # S0d: intent / long / may_buy / csp / cc / strangle tactic toggles retired.
         return fail("Unknown action")
     try:
         save_settings(conn, account, payload, f"console:{actor}", f"universe {action} {symbol}")
@@ -2850,8 +2647,6 @@ def _post_risk(conn, account: str, form: dict, actor: str) -> dict:
     if not account:
         return _risk(conn, account, {}, "No account is configured.") | {"status": 400}
     current = load_active(conn, account)
-    if (form.get("action") or [""])[0] == "preview":
-        return _preview_thresholds(conn, current, form)
     try:
         values = (
             int((form.get("max_symbol") or ["0"])[0]),
@@ -2902,10 +2697,9 @@ def _post_risk(conn, account: str, form: dict, actor: str) -> dict:
     if not 0.1 <= wing_z <= 1.5:
         return _risk(conn, account, {}, "Wing factor must be 0.1 to 1.5.") | {"status": 400}
     symbol, cash, halt, contracts, rv_floor, dte = values
-    posted = {key: (form.get(key) or [""])[0] for key in set().union(*GRADE_KNOBS.values())}
+    # S0d: no strategy-grade appetite knobs; a profile is the ten stored limits.
     profile = matched_profile(
-        (symbol, cash, halt, contracts, rv_floor, dte, position, orders, margin, blackout),
-        posted,
+        (symbol, cash, halt, contracts, rv_floor, dte, position, orders, margin, blackout)
     )
     payload = SettingsPayload.model_validate(current.model_dump())
     payload.risk = RiskLimits(
@@ -2932,76 +2726,6 @@ def _post_risk(conn, account: str, form: dict, actor: str) -> dict:
         rv_band_mid_pct=band_mid,
         wing_z=wing_z,
         max_spread_pct=max_spread,
-    )
-    payload.privilege = current.privilege
-    strategy_ranges = {
-        "profit_take_pct": (1, 100),
-        "ivr_high": (1, 100),
-        "chain_band_pct": (1, 80),
-        "screener_top_n": (1, 10),
-        "dte_min": (1, 90),
-        "dte_target": (1, 120),
-        "dte_max": (1, 180),
-    }
-    try:
-        strategy_numbers = {key: int((form.get(key) or [""])[0]) for key in strategy_ranges}
-    except ValueError:
-        return _risk(conn, account, {}, "Strategy knobs must be whole numbers.") | {"status": 400}
-    for key, (low, high) in strategy_ranges.items():
-        if not low <= strategy_numbers[key] <= high:
-            return _risk(conn, account, {}, f"{key} must be {low} to {high}.") | {"status": 400}
-    if not strategy_numbers["dte_min"] <= strategy_numbers["dte_target"] <= strategy_numbers["dte_max"]:
-        return _risk(conn, account, {}, "DTE min, target, and max must stay in order.") | {"status": 400}
-    float_ranges = {
-        "csp_delta_lo": (0.01, 0.9),
-        "csp_delta_target": (0.01, 0.9),
-        "csp_delta_hi": (0.01, 0.9),
-        "cc_delta_target": (0.01, 0.9),
-        "cc_rail_pos": (0.5, 0.99),
-        "strangle_delta_target": (0.01, 0.9),
-        "iv_rv_multiple_hi": (0.5, 5),
-        "iv_rv_multiple_mid": (0.5, 5),
-        "iv_rv_multiple_lo": (0.5, 5),
-    }
-    try:
-        strategy_floats = {key: float((form.get(key) or [""])[0]) for key in float_ranges}
-    except ValueError:
-        return _risk(conn, account, {}, "Delta and multiple knobs must be numbers.") | {"status": 400}
-    for key, (low, high) in float_ranges.items():
-        if not low <= strategy_floats[key] <= high:
-            return _risk(conn, account, {}, f"{key} must be {low} to {high}.") | {"status": 400}
-    if not strategy_floats["csp_delta_lo"] <= strategy_floats["csp_delta_target"] <= strategy_floats["csp_delta_hi"]:
-        return _risk(conn, account, {}, "CSP delta low, target, and high must stay in order.") | {"status": 400}
-    try:
-        ivr_min_samples = _kept_int(form, "ivr_min_samples", payload.strategy.ivr_min_samples)
-        rv_window = _kept_int(form, "rv_window", payload.strategy.rv_window)
-        rv_high_pctl = _kept_int(form, "rv_high_pctl", payload.strategy.rv_high_pctl)
-        rv_low_pctl = _kept_int(form, "rv_low_pctl", payload.strategy.rv_low_pctl)
-    except ValueError:
-        return _risk(conn, account, {}, "Volatility knobs must be whole numbers.") | {"status": 400}
-    if not 1 <= ivr_min_samples <= 252:
-        return _risk(conn, account, {}, "Min samples must be 1 to 252.") | {"status": 400}
-    if not 2 <= rv_window <= 60:
-        return _risk(conn, account, {}, "RV window must be 2 to 60.") | {"status": 400}
-    if not 1 <= rv_low_pctl < rv_high_pctl <= 100:
-        return _risk(conn, account, {}, "RV low must be below RV high, and both must be 1 to 100.") | {"status": 400}
-    payload.strategy = payload.strategy.model_copy(
-        update={
-            "ivr_high": strategy_numbers["ivr_high"],
-            "chain_band_pct": strategy_numbers["chain_band_pct"],
-            "otm_floor_pct": wing_floor,
-            "otm_ceiling_pct": wing_ceiling,
-            "screener_top_n": strategy_numbers["screener_top_n"],
-            "profit_take_pct": strategy_numbers["profit_take_pct"],
-            "dte_min": strategy_numbers["dte_min"],
-            "dte_target": strategy_numbers["dte_target"],
-            "dte_max": strategy_numbers["dte_max"],
-            "ivr_min_samples": ivr_min_samples,
-            "rv_window": rv_window,
-            "rv_high_pctl": rv_high_pctl,
-            "rv_low_pctl": rv_low_pctl,
-            **strategy_floats,
-        }
     )
     payload.privilege = current.privilege
     try:
@@ -3272,13 +2996,11 @@ def _post_settings(conn, account: str, form: dict, actor: str) -> dict:
     if action == "clear-api-key":
         payload.developer = payload.developer.model_copy(update={"api_key": ""})
         return _save_live(conn, account, payload, actor, "cleared api key")
+    # S0d: wash knobs and advisor relief retired with the strategy engine.
     ranges = {
-        "wash_min_negative": (1, 20),
-        "wash_window_days": (1, 14),
         "poll_seconds": (15, 600),
         "draft_ttl": (15, 240),
         "cycle_minutes": (1, 60),
-        "advisor_relief": (0, 80),
     }
     try:
         numbers = {key: int((form.get(key) or [""])[0]) for key in ranges}
@@ -3328,15 +3050,13 @@ def _post_settings(conn, account: str, form: dict, actor: str) -> dict:
             "msn": _checked(form, "msn"),
             "manual_forward": _checked(form, "manual_forward"),
             "poll_seconds": numbers["poll_seconds"],
-            "wash_min_negative": numbers["wash_min_negative"],
-            "wash_window_days": numbers["wash_window_days"],
         }
     )
     payload.notify = payload.notify.model_copy(update=notify_update)
-    advisor_update, advisor_error = _posted_advisor(form, numbers["advisor_relief"])
-    if advisor_error:
-        return _settings(conn, account, {}, advisor_error) | {"status": 400}
-    payload.advisor = payload.advisor.model_copy(update=advisor_update)
+    guidance, guidance_error = _posted_guidance(form)
+    if guidance_error:
+        return _settings(conn, account, {}, guidance_error) | {"status": 400}
+    payload.guidance_symbols = guidance
     raw_lines = (form.get("concurrent_subscriptions") or [""])[0].strip()
     if raw_lines:
         try:
@@ -3370,20 +3090,6 @@ def _market_select(symbol: str, market: str) -> str:
         f'<input type="hidden" name="symbol" value="{escape(symbol, quote=True)}">'
         '<input type="hidden" name="action" value="market">'
         f'<select class="input intent" name="market" aria-label="Market for {escape(symbol, quote=True)}">'
-        f'{"".join(options)}</select></form>'
-    )
-
-
-def _intent_select(symbol: str, intent: str) -> str:
-    options = []
-    for value, label in (("income", "Income"), ("both", "Both"), ("accumulate", "Accumulate")):
-        selected = " selected" if intent == value else ""
-        options.append(f'<option value="{value}"{selected}>{label}</option>')
-    return (
-        '<form method="post" action="/universe">'
-        f'<input type="hidden" name="symbol" value="{escape(symbol, quote=True)}">'
-        '<input type="hidden" name="action" value="intent">'
-        f'<select class="input intent" name="intent" aria-label="Intent for {escape(symbol, quote=True)}">'
         f'{"".join(options)}</select></form>'
     )
 
@@ -3486,7 +3192,7 @@ def _nearest_offset(conn, symbols: list[str], settings: SettingsPayload) -> int 
         ).fetchall()
         for (event_day,) in rows:
             offset = (today - event_day).days
-            if settings.strategy.p1_from <= offset <= settings.strategy.p5_to:
+            if EVENT_WINDOW_FROM <= offset <= EVENT_WINDOW_TO:
                 found.append(offset)
     if not found:
         return None

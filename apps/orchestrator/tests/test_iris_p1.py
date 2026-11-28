@@ -462,13 +462,12 @@ class TestIrisActionRail(unittest.TestCase):
         body = built["body"]
         self.assertNotIn("Advisor actions", body)
         self.assertNotIn("settings-cols analysis", body)
-        self.assertIn("Strategy 2 evidence", body)
-        self.assertIn("actions stay in the single draft rail", body)
-
-    def test_advisor_report_remains_as_evidence_only(self):
-        _, built = _render_iris()
-        self.assertIn("<h2>Advisor report</h2>", built["body"])
-        self.assertIn('<h2>Action rail · existing drafts</h2>', built["body"])
+        # S0d (§16.7 R6): the advisor evidence card retired with AdvisorSettings.
+        # Its "Strategy 2 evidence" / "Advisor report" copy is gone; the single
+        # draft rail remains the only action surface.
+        self.assertNotIn("Strategy 2 evidence", body)
+        self.assertNotIn("Advisor report", body)
+        self.assertIn('<h2>Action rail · existing drafts</h2>', body)
 
 
 class TestIrisGuardianSideBand(unittest.TestCase):
@@ -516,7 +515,8 @@ class TestIrisGuardianSideBand(unittest.TestCase):
             'class="card iris-header"',
             'class="iris-grid"',
             "Architecture · static",
-            "Strategy 2 evidence",
+            # S0d: the advisor evidence card is retired; graph → guardian →
+            # regime → draft rail is the whole page (§16.7 R6).
             "Guardian side band",
             "Midday Regime · Run C",
             'class="card fill iris-draft-rail"',

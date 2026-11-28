@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 from athena_exec.gate import live_block_reason
 from athena_exec.halt import halt as book_halt
 from athena_exec.session import _submit_queued
-from athena_settings.model import TacticFlags, standard_payload
+from athena_settings.model import standard_payload
 from athena_store.migrate import apply_migrations, connect
 from athena_strategy.drafts import decide
 from athena_strategy.tags import OVERSOLD, SUPPORT_TOUCH
@@ -1127,71 +1127,22 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(banned["status"], "blocked")
         self.assertIn("conflicting short", banned["detail"])
 
-    def test_every_expiry_in_the_band_stores_an_ask(self) -> None:
-        from athena_exec.session import _store_choices
-
-        apply_migrations(self.conn)
-        today = date(2026, 10, 11)
-        settings = standard_payload()
-        expiries = ["20261106", "20261120", "20261204"]
-        asked: list[str] = []
-
-        class _Band:
-            def expiry_strikes(self, symbol, expiry, trading_class, exchange):
-                return [80.0, 90.0, 110.0, 120.0]
-
-            def option_ask(self, symbol, expiry, strike, right, trading_class, exchange, multiplier="100"):
-                asked.append(expiry)
-                return Decimal("1.25")
-
-        _store_choices(
-            self.conn, _Band(), SYMBOL, expiries, today, Decimal("100"),
-            "ZZT", "SMART", "100", settings.strategy, None,
-        )
-        rows = self.conn.execute(
-            """
-            SELECT expiry, count(*) FROM option_choices
-            WHERE symbol = %s AND limit_price > 0
-            GROUP BY expiry ORDER BY expiry
-            """,
-            (SYMBOL,),
-        ).fetchall()
-        self.assertEqual([row[0] for row in rows], [date(2026, 11, 6), date(2026, 11, 20), date(2026, 12, 4)])
-        self.assertTrue(all(row[1] > 0 for row in rows))
-        self.assertEqual(set(asked), {date(2026, 11, 6), date(2026, 11, 20), date(2026, 12, 4)})
-
-    def test_a_chain_quote_stores_the_bid(self) -> None:
-        from athena_exec.session import _store_choices
-
-        apply_migrations(self.conn)
-        today = date(2026, 10, 11)
-        settings = standard_payload()
-
-        class _Quote:
-            def expiry_strikes(self, symbol, expiry, trading_class, exchange):
-                return [90.0, 110.0]
-
-            def option_quote(self, symbol, expiry, strike, right, trading_class, exchange, multiplier="100"):
-                return Decimal("2"), Decimal("1.9")
-
-        _store_choices(
-            self.conn, _Quote(), SYMBOL, ["20261120"], today, Decimal("100"),
-            "ZZT", "SMART", "100", settings.strategy, None,
-        )
-        row = self.conn.execute(
-            """
-            SELECT limit_price, bid, open_interest, volume
-            FROM option_choices WHERE symbol = %s LIMIT 1
-            """,
-            (SYMBOL,),
-        ).fetchone()
-        self.assertEqual(row, (Decimal("2"), Decimal("1.9"), None, None))
+    # S0d (booklet 16 §16.7 R7): option-chain caching and _store_choices
+    # retired with the option strategy. The two chain-quote regressions that
+    # exercised it are retired here (honest test delta). The orphan
+    # option_choices / chain_marks tables stay for the S0e debt register.
 
     def test_universe_toggle_returns_the_row(self) -> None:
+        """S0d: the retained `enabled` toggle still returns the partial row.
+
+        The tactic toggles (csp / cc / strangle) retired with §16.7 R6; the
+        enable/disable switch and the market override are what a universe row
+        still carries.
+        """
         import json
 
         from athena_orchestrator.pages import _post_universe, _universe
-        from athena_settings.model import SettingsPayload, TacticFlags, standard_payload
+        from athena_settings.model import SettingsPayload, standard_payload
         from athena_settings.repository import load_active, save_settings
 
         try:
@@ -1205,17 +1156,14 @@ class WorkflowTest(unittest.TestCase):
             {key: before.model_dump()[key] for key in SettingsPayload.model_fields}
         )
         staged = standard_payload().model_copy(
-            update={
-                "watchlist": [SYMBOL],
-                "tactic_flags": {SYMBOL: TacticFlags(csp=True, cc=True, strangle=True)},
-            }
+            update={"watchlist": [SYMBOL], "symbol_markets": {SYMBOL: "us"}}
         )
         try:
             save_settings(self.conn, ACCOUNT, staged, "test", "universe row")
             result = _post_universe(
                 self.conn,
                 ACCOUNT,
-                {"symbol": [SYMBOL], "action": ["toggle"], "field": ["csp"], "partial": ["row"]},
+                {"symbol": [SYMBOL], "action": ["toggle"], "field": ["enabled"], "partial": ["row"]},
                 "test",
             )
             self.assertEqual(result["kind"], "json")
@@ -1223,8 +1171,10 @@ class WorkflowTest(unittest.TestCase):
             self.assertTrue(data["ok"])
             self.assertIn(f'data-symbol="{SYMBOL}"', data["html"])
             self.assertIn('class="pool-spin sim-spin"', data["html"])
-            self.assertIn('aria-label="CSP"', data["html"])
-            self.assertNotIn('class="pool-tgl on" type="submit" aria-label="CSP"', data["html"])
+            self.assertIn('aria-label="Enabled"', data["html"])
+            # Toggling `enabled` blocks the symbol, so the switch is now off.
+            self.assertNotIn('class="pool-tgl green on" type="submit" aria-label="Enabled"', data["html"])
+            self.assertNotIn('aria-label="CSP"', data["html"])
             fetched = json.loads(
                 _universe(self.conn, ACCOUNT, {"partial": ["symbol"], "symbol": [SYMBOL]})["body"]
             )
@@ -1273,8 +1223,9 @@ class WorkflowTest(unittest.TestCase):
             saved = load_active(self.conn, ACCOUNT)
             self.assertEqual(saved.watchlist[0], SYMBOL)
             self.assertEqual(saved.watchlist[1:], list(UNIVERSE_SEED))
-            self.assertEqual(saved.tactic_flags["KULR"].market, "us")
-            self.assertEqual(saved.tactic_flags["MRAM"].market, "us")
+            # S0d: the per-symbol market override now lives in symbol_markets.
+            self.assertEqual(saved.symbol_markets["KULR"], "us")
+            self.assertEqual(saved.symbol_markets["MRAM"], "us")
             again = _post_universe(self.conn, ACCOUNT, {"action": ["seed"]}, "test")
             self.assertIn("The pool already has the seed symbols.", again["body"])
             self.assertEqual(load_active(self.conn, ACCOUNT).watchlist, saved.watchlist)

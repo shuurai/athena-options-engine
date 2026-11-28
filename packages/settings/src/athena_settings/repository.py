@@ -41,11 +41,11 @@ def seed_standard_if_empty(conn: psycopg.Connection, account_id: str) -> bool:
     return True
 
 
+# S0d: only surviving sections are settable from Telegram. The strategy / wash
+# knobs retired with the wheel engine (booklet 16 §16.7 R5).
 KNOBS = {
-    "roll_dte": ("strategy", "roll_dte", 1, 60),
-    "profit_take_pct": ("strategy", "profit_take_pct", 1, 100),
     "max_contracts": ("risk", "max_contracts_per_symbol", 1, 20),
-    "wash_min_negative": ("news", "wash_min_negative", 1, 20),
+    "poll_seconds": ("news", "poll_seconds", 15, 600),
     "draft_ttl": ("notify", "draft_ttl_minutes", 15, 240),
 }
 
@@ -110,16 +110,17 @@ def set_knob(conn: psycopg.Connection, account_id: str, key: str, raw: str, auth
 
 
 def format_settings(version: SettingsVersion) -> str:
+    """S0d: report only surviving settings sections (booklet 16 §16.7 R5)."""
     payload = _payload_of(version)
     return "\n".join(
         [
             f"v{version.id}",
             f"privilege {payload.privilege}",
-            f"roll_dte {payload.strategy.roll_dte}",
-            f"profit_take_pct {payload.strategy.profit_take_pct}",
             f"max_contracts {payload.risk.max_contracts_per_symbol}",
-            f"wash_min_negative {payload.news.wash_min_negative}",
+            f"poll_seconds {payload.news.poll_seconds}",
             f"draft_ttl {payload.notify.draft_ttl_minutes}",
+            f"cycle_minutes {payload.cycle_minutes}",
+            f"retain_local_days {payload.retain_local_days}",
         ]
     )
 

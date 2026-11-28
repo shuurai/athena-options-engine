@@ -14,18 +14,8 @@ from athena_exec.broker import BrokerPosition, IbBroker, set_subscription_limit
 from athena_exec.gate import SOFT_BLOCKS, live_block_reason
 from athena_exec.halt import active_reason, note_nav
 from athena_exec.slots import HKT, cash_open, slot_state, symbol_market
-from athena_settings.model import SettingsPayload, TacticFlags
-from athena_exec.options import (
-    atm_strikes,
-    choose_expiry,
-    choose_strikes,
-    discovery_params,
-    expiry_band,
-    plan_otm_pct,
-    strike_shortlist,
-    wide_band,
-)
-from athena_marketdata.pricing import has_daily_on, has_ib_daily, last_tradeable_price, run_bar_write, upsert_delayed
+from athena_settings.model import SettingsPayload
+from athena_marketdata.pricing import has_daily_on, has_ib_daily, run_bar_write, upsert_delayed
 
 log = logging.getLogger("athena.exec")
 
@@ -61,8 +51,6 @@ def run_session(
 
         _cache_quotes(conn, broker, settings, moment)
         _cache_history(conn, broker, settings, moment)
-        _cache_strangles(conn, broker, settings, moment)
-        _record_chain_marks(conn, broker, settings, moment)
         if sync:
             _refresh_account(conn, broker, settings, account, moment)
         for other in also_sync or []:
@@ -87,8 +75,8 @@ def _publish_order(account: str, order_id: str) -> None:
 
 
 def _name_market(settings: SettingsPayload, symbol: str) -> str:
-    flags = settings.tactic_flags.get(symbol.upper(), TacticFlags())
-    return symbol_market(symbol, flags.market or "")
+    """S0d: the per-symbol market override now lives in symbol_markets."""
+    return symbol_market(symbol, settings.symbol_markets.get(symbol.upper(), ""))
 
 
 def _cache_quotes(conn, broker, settings: SettingsPayload, now: datetime) -> None:
@@ -262,201 +250,11 @@ def refresh_display_rates(database_url: str) -> None:
         broker.disconnect()
 
 
-def cache_symbol_chain(conn, broker, settings: SettingsPayload, symbol: str, underlying: Decimal, today) -> None:
-    """Snapshot one name's listed band and a strangle plan. Reused by a paper replay."""
-    strategy = settings.strategy
-    chain = broker.option_chain(symbol)
-    if chain is None:
-        return
-    expiries, _strikes, trading_class, exchange, multiplier = chain
-    expiry = choose_expiry(list(expiries), today, strategy.dte_min, strategy.dte_target)
-    _store_choices(
-        conn, broker, symbol, list(expiries), today, underlying,
-        trading_class, exchange, multiplier, strategy, expiry,
-    )
-    flags = settings.tactic_flags.get(symbol.upper(), TacticFlags())
-    if not flags.strangle:
-        return
-    if expiry is None:
-        log.info("strangle none symbol=%s", symbol)
-        return
-    strikes = broker.expiry_strikes(symbol, expiry, trading_class, exchange)
-    distance = plan_otm_pct(settings, _stored_rv(conn, symbol), (expiry - today).days)
-    picked = choose_strikes(strikes, underlying, distance)
-    if picked is None:
-        log.info("strangle none symbol=%s", symbol)
-        return
-    put_strike, call_strike = picked
-    put_limit = broker.option_ask(symbol, expiry, put_strike, "P", trading_class, exchange, multiplier)
-    call_limit = broker.option_ask(symbol, expiry, call_strike, "C", trading_class, exchange, multiplier)
-    conn.execute(
-            """
-            INSERT INTO option_plans (
-                symbol, expiry, put_strike, call_strike, put_limit, call_limit,
-                trading_class, option_exchange, multiplier, updated_at
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, now())
-            ON CONFLICT (symbol) DO UPDATE SET
-                expiry = EXCLUDED.expiry,
-                put_strike = EXCLUDED.put_strike,
-                call_strike = EXCLUDED.call_strike,
-                put_limit = EXCLUDED.put_limit,
-                call_limit = EXCLUDED.call_limit,
-                trading_class = EXCLUDED.trading_class,
-                option_exchange = EXCLUDED.option_exchange,
-                multiplier = EXCLUDED.multiplier,
-                updated_at = now()
-            """,
-            (
-                symbol, expiry, put_strike, call_strike, put_limit, call_limit,
-                trading_class, exchange, multiplier,
-            ),
-    )
-    conn.commit()
-    log.info(
-        "strangle symbol=%s expiry=%s put=%s call=%s",
-        symbol, expiry, put_strike, call_strike,
-    )
-
-
-def chain_names(settings: SettingsPayload) -> list[str]:
-    """Watchlist names that still sell options. A missing flag row stays on."""
-    names = []
-    for symbol in settings.watchlist:
-        flags = settings.tactic_flags.get(symbol.upper(), TacticFlags())
-        if flags.options_on():
-            names.append(symbol)
-    return names
-
-
-def _cache_strangles(conn, broker, settings: SettingsPayload, now: datetime) -> None:
-    today = now.astimezone(HKT).date()
-    for symbol in chain_names(settings):
-        if not cash_open(symbol, now, _name_market(settings, symbol)):
-            log.info("chain closed symbol=%s", symbol)
-            continue
-        price = last_tradeable_price(conn, symbol)
-        if price is None:
-            continue
-        cache_symbol_chain(conn, broker, settings, symbol, price, today)
-
-
-def _record_chain_marks(conn, broker, settings: SettingsPayload, now: datetime) -> None:
-    """Append one ATM mid per name. A replay never calls this."""
-    today = now.astimezone(HKT).date()
-    for symbol in chain_names(settings):
-        if not cash_open(symbol, now, _name_market(settings, symbol)):
-            continue
-        price = last_tradeable_price(conn, symbol)
-        if price is None:
-            continue
-        record_chain_snapshot(conn, broker, settings, symbol, price, today)
-
-
-def record_chain_snapshot(conn, broker, settings: SettingsPayload, symbol: str, underlying: Decimal, today) -> bool:
-    """Append the closest listed call and put mids. Skip when either quote is one-sided."""
-    chain = broker.option_chain(symbol)
-    if chain is None:
-        return False
-    expiries, _strikes, trading_class, exchange, multiplier = chain
-    strategy = settings.strategy
-    expiry = choose_expiry(list(expiries), today, strategy.dte_min, strategy.dte_target)
-    if expiry is None:
-        return False
-    picked = atm_strikes(broker.expiry_strikes(symbol, expiry, trading_class, exchange), underlying)
-    if picked is None:
-        return False
-    put_strike, call_strike = picked
-    put_mid = broker.option_mid(symbol, expiry, put_strike, "P", trading_class, exchange, multiplier)
-    call_mid = broker.option_mid(symbol, expiry, call_strike, "C", trading_class, exchange, multiplier)
-    if put_mid is None or call_mid is None:
-        log.info("chain mid missing symbol=%s", symbol)
-        return False
-    distance = max(abs(put_strike - underlying), abs(call_strike - underlying)) / underlying * Decimal(100)
-    conn.execute(
-        """
-        INSERT INTO chain_marks (symbol, expiry, dte, k_call, k_put, moneyness_pct, mid_call, mid_put)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-        """,
-        (
-            symbol,
-            expiry,
-            (expiry - today).days,
-            call_strike,
-            put_strike,
-            distance,
-            call_mid,
-            put_mid,
-        ),
-    )
-    conn.commit()
-    log.info("chain mark symbol=%s expiry=%s put=%s call=%s", symbol, expiry, put_strike, call_strike)
-    return True
-
-
-def _history_quiet(broker, symbol: str) -> bool:
-    quiet = getattr(broker, "history_quiet", None)
-    return bool(quiet and quiet(symbol))
-
-
-def _choice_quote(broker, symbol, expiry, strike, right, trading_class, exchange, multiplier):
-    """Ask and bid from one chain quote. A broker without a bid still returns the ask."""
-    quote = getattr(broker, "option_quote", None)
-    if quote is not None:
-        return quote(symbol, expiry, strike, right, trading_class, exchange, multiplier)
-    return broker.option_ask(symbol, expiry, strike, right, trading_class, exchange, multiplier), None
-
-
-def _stored_rv(conn, symbol: str) -> Decimal | None:
-    row = conn.execute(
-        "SELECT rv20 FROM rv_marks WHERE symbol = %s ORDER BY day DESC LIMIT 1",
-        (symbol.upper(),),
-    ).fetchone()
-    if row is None or row[0] is None:
-        return None
-    return Decimal(row[0])
-
-
-def _store_choices(
-    conn, broker, symbol: str, expiries: list[str], today, underlying: Decimal,
-    trading_class: str, exchange: str, multiplier: str, strategy, target,
-) -> None:
-    """Keep a wide listed band and an ask on every expiry. option_choices writer; reads live in screener.py."""
-    del target
-    band = expiry_band(expiries, today, strategy.dte_min, strategy.dte_max, strategy.dte_target)
-    width, distance = discovery_params(strategy)
-    inside = wide_band()
-    conn.execute("DELETE FROM option_choices WHERE symbol = %s", (symbol,))
-    for expiry in band:
-        listed = broker.expiry_strikes(symbol, expiry, trading_class, exchange)
-        rows = [("P", strike) for strike in strike_shortlist(listed, underlying, "P", width=width, otm_pct=distance, inside=inside)]
-        rows.extend(("C", strike) for strike in strike_shortlist(listed, underlying, "C", width=width, otm_pct=distance, inside=inside))
-        quiet = False
-        for right, strike in rows:
-            if _history_quiet(broker, symbol):
-                quiet = True
-                break
-            limit_price, bid = _choice_quote(
-                broker, symbol, expiry, strike, right, trading_class, exchange, multiplier,
-            )
-            if _history_quiet(broker, symbol):
-                quiet = True
-            conn.execute(
-                """
-                INSERT INTO option_choices (
-                    symbol, expiry, contract_right, strike, limit_price, bid
-                )
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT DO NOTHING
-                """,
-                (symbol, expiry, right, strike, limit_price, bid),
-            )
-            if quiet:
-                break
-        if quiet:
-            log.info("option history stopped symbol=%s", symbol)
-            break
-    conn.commit()
+# S0d (booklet 16 §16.7 R7): option-chain caching retired with the option
+# strategy. cache_symbol_chain / chain_names / _cache_strangles /
+# _record_chain_marks / record_chain_snapshot / _stored_rv / _store_choices
+# and their option_plans / option_choices / chain_marks writers are gone.
+# options.py stays as a pure math module with no live callers (S0e debt).
 
 
 def sync_account_positions(conn, account: str, rows: list[BrokerPosition]) -> int:

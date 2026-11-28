@@ -14,7 +14,7 @@ from decimal import Decimal
 from athena_exec.broker import IbBroker
 from athena_exec.clients import client_id
 from athena_settings import load_active
-from athena_settings.model import SettingsPayload, TacticFlags
+from athena_settings.model import SettingsPayload
 from athena_settings.repository import save_settings
 from athena_settings.resolve import deepseek_token, scoring_model
 from athena_store import connect
@@ -160,8 +160,7 @@ def begin_fill(conn, database_url: str, account: str, actor: str, symbol: str, m
         kind = market.strip().lower()
         if kind not in {"us", "hk", "ca", "de"}:
             kind = symbol_market(symbol)
-        flags = payload.tactic_flags.get(symbol, TacticFlags())
-        payload.tactic_flags[symbol] = flags.model_copy(update={"market": kind})
+        payload.symbol_markets[symbol.upper()] = kind
         save_settings(conn, account, payload, f"console:{actor}", f"universe add {symbol}")
         verb = "Added"
     elif mode == "sync":
@@ -521,11 +520,8 @@ def _start(kind: str, title: str, detail: str) -> tuple[dict, bool]:
 
 def _run_simulate(task_id: str, database_url: str, account: str, run_id: str, symbols: list[str], duration: str) -> None:
     import asyncio
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
 
-    from athena_exec.session import cache_symbol_chain
-    from athena_orchestrator.sim import activate, fail, latest_close, still_downloading, store_bars
+    from athena_orchestrator.sim import activate, fail, still_downloading, store_bars
 
     try:
         asyncio.get_event_loop()
@@ -541,8 +537,6 @@ def _run_simulate(task_id: str, database_url: str, account: str, run_id: str, sy
                 raise RuntimeError("IB Gateway did not connect.")
             try:
                 with connect(database_url) as conn:
-                    settings = load_active(conn, account)
-                    today = datetime.now(ZoneInfo("Asia/Hong_Kong")).date()
                     for symbol in symbols:
                         if not still_downloading(conn, run_id):
                             _finish(task_id, "done", "Stopped", "Simulation")
@@ -550,14 +544,6 @@ def _run_simulate(task_id: str, database_url: str, account: str, run_id: str, sy
                         _update(task_id, f"Downloading {symbol}")
                         bars = broker.history_span(symbol, duration)
                         written += store_bars(conn, run_id, symbol, bars)
-                        price = latest_close(conn, run_id, symbol)
-                        if price is None:
-                            continue
-                        _update(task_id, f"Chain {symbol}")
-                        try:
-                            cache_symbol_chain(conn, broker, settings, symbol, price, today)
-                        except Exception as exc:
-                            log.info("chain skipped symbol=%s error=%s", symbol, exc)
             finally:
                 broker.disconnect()
         with connect(database_url) as conn:

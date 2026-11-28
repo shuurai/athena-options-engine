@@ -224,23 +224,11 @@ _TACTIC_FLAG = {
 
 
 def _tactic_on(settings: SettingsPayload, symbol: str, tactic: str, reason: str = "") -> bool:
-    """A leg is allowed when its own toggle is on. A strangle leg follows the strangle toggle."""
-    flags = settings.tactic_flags.get(symbol.upper())
-    if flags is None:
+    """S0d: the retired tactic flags are gone. Every leg is allowed; BUY keeps its env gate."""
+    del settings, symbol, reason
+    if tactic != "BUY":
         return True
-    if reason == "signaled_strangle" and flags.strangle and tactic in {"OPEN_CSP", "OPEN_CC"}:
-        return True
-    if tactic == "BUY":
-        # S0c: wheel.may_buy retired. Same pure rule, local to the approval base.
-        legacy = bool(flags.long) and flags.intent != "income"
-        enabled = os.environ.get("ATHENA_MAY_BUY", "on").strip().lower() not in {"0", "off", "false", "no"}
-        if not enabled or flags.may_buy is None:
-            return legacy
-        return bool(flags.may_buy)
-    flag = _TACTIC_FLAG.get(tactic)
-    if flag is None:
-        return True
-    return bool(getattr(flags, flag))
+    return os.environ.get("ATHENA_MAY_BUY", "on").strip().lower() not in {"0", "off", "false", "no"}
 
 
 def _has_short(conn: psycopg.Connection, account_id: str, symbol: str) -> bool:
@@ -649,12 +637,6 @@ def _symbol_value(conn, account_id: str, symbol: str):
     if row is None:
         return None
     return abs(row[0] * row[1])
-
-
-def _stored_iv_rank(conn, account_id: str, symbol: str) -> int | None:
-    """S0c: iv.py retired; the premium-ratio rank is no longer in the base."""
-    del conn, account_id, symbol
-    return None
 
 
 def _tag_line(conn: psycopg.Connection, account_id: str, symbol: str) -> str:

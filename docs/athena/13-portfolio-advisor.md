@@ -94,7 +94,7 @@ The Advisor card is in the middle column of `/settings`, after Market data. Noti
 | Key | Default | Role |
 |-----|---------|------|
 | `advisor.enabled` | false | The cycle writes signals and may stage drafts |
-| `advisor.guidance_symbols` | SPY, QQQ, IWM, EEM, SMH, NVDA | Comma-separated risk-on tickers |
+| `guidance_symbols` | SPY, QQQ, IWM, EEM, SMH, NVDA | S0d: top-level retained field (was `advisor.guidance_symbols`). Comma-separated risk-on tickers |
 | `advisor.close_conf_threshold` | 0.65 | Floor for `close`. Must sit between trim and max |
 | `advisor.trim_conf_threshold` | 0.55 | Floor for `trim` and `take_profit` |
 | `advisor.max_conf` | 0.95 | Cap on stored confidence |

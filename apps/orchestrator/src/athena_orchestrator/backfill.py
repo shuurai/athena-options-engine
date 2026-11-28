@@ -340,7 +340,9 @@ def _books(database_url: str) -> list[tuple[str, list[str], str]]:
                 settings = load_active(conn, account)
             except RuntimeError:
                 continue
-            found.append((account, list(settings.watchlist), settings.strategy.regime_index))
+            # S0d: the retired strategy regime-index setting is gone; the
+            # read-only index used for this backfill report is a documented constant.
+            found.append((account, list(settings.watchlist), "SPY"))
     return found
 
 

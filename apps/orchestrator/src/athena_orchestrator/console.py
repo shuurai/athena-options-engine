@@ -328,20 +328,6 @@ form.fill > .settings-cols {
 .settings-field { position: relative; display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .settings-field > .tag { align-self: flex-start; white-space: nowrap; }
 .settings-field > label, .toggle-row > div:first-child { display: inline-flex; align-items: center; gap: 6px; }
-.card.prediction-card {
-  background:
-    radial-gradient(120% 80% at 0% 0%, rgba(139, 92, 246, 0.22), transparent 55%),
-    linear-gradient(165deg, rgba(76, 29, 149, 0.28) 0%, rgba(24, 20, 36, 0.55) 42%, var(--site-surface) 100%);
-  border-color: rgba(167, 139, 250, 0.38);
-  box-shadow: inset 0 1px 0 rgba(216, 180, 254, 0.12);
-}
-.card.prediction-card h2 { color: #e9d5ff; }
-.card.prediction-card .card-lead { color: #c4b5fd; }
-.card.prediction-card .input,
-.card.prediction-card .seg {
-  background: rgba(15, 12, 28, 0.55);
-  border-color: rgba(167, 139, 250, 0.28);
-}
 .toggle-row { position: relative; }
 .toggle-row .help-pop, .settings-field .help-pop { top: calc(100% - 4px); left: 0; right: auto; width: min(280px, 100%); }
 .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -599,13 +585,14 @@ tr.pulse-hit b, tr.pulse-hit .px, tr.pulse-hit .pool-px { animation: pulse-ink .
 .risk-cols { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .risk-span-5 { grid-column: span 5; }
 .risk-span-2 { grid-column: span 2; min-width: 0; }
+.risk-span-4 { grid-column: span 4; min-width: 0; }
 .risk-span-1 { grid-column: span 1; min-width: 0; }
 .risk-stack { display: flex; flex-direction: column; gap: 14px; }
 .risk-stack [data-reset-grade] { width: 100%; }
 .risk-span-1 h2 { flex-wrap: wrap; align-items: flex-start; }
 @media (max-width: 1100px) {
   .risk-cols { grid-template-columns: 1fr; }
-  .risk-span-5, .risk-span-2, .risk-span-1 { grid-column: auto; }
+  .risk-span-5, .risk-span-2, .risk-span-4, .risk-span-1 { grid-column: auto; }
   .form-grid.three { grid-template-columns: 1fr; }
 }
 .profile { min-width: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; background: var(--site-canvas); border: 1px solid var(--site-border); padding: 12px; }
@@ -1647,7 +1634,7 @@ def _cockpit(conn) -> str:
 
     note_view(watch_symbols(conn, account), account)
     names = enabled_symbols(settings)
-    rows = watchlist(conn, account, names, settings.strategy.ivr_min_samples, now.date())
+    rows = watchlist(conn, account, names, pages.IVR_MIN_SAMPLES, now.date())
     halted = active_reason(conn, account)
     payload = json.dumps({"nlv": facts["nlv"], "months": facts["months"], "pnl": facts["pnl"]}).replace("<", "\\u003c")
     body = _cockpit_body(
@@ -2545,14 +2532,6 @@ _CLIENT_JS = r"""
       const input = document.querySelector("#risk-form [name=" + name + "]");
       if (input) input.value = parts[index];
     });
-    const extra = btn.getAttribute("data-grade");
-    if (extra) {
-      const knobs = JSON.parse(extra);
-      Object.keys(knobs).forEach((name) => {
-        const input = document.querySelector("#risk-form [name=" + name + "]");
-        if (input) input.value = knobs[name];
-      });
-    }
     document.querySelectorAll("[data-limits]").forEach((node) => node.classList.remove("on"));
     btn.classList.add("on");
     const first = document.querySelector("#risk-form [name=max_symbol]");

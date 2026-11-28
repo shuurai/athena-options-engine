@@ -25,13 +25,21 @@ def _text(rel: str) -> str:
 class TestGuidanceBasketDefault(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from athena_settings.model import AdvisorSettings, UNIVERSE_SEED
+        # S0d (booklet 16 §16.7 R2/R5): the D110 basket relocated from the
+        # retired AdvisorSettings to the top-level SettingsPayload field.
+        from athena_settings.model import GUIDANCE_BASKET, UNIVERSE_SEED, standard_payload
 
-        cls.basket = AdvisorSettings().guidance_symbols
+        cls.basket = list(standard_payload().guidance_symbols)
         cls.seed = list(UNIVERSE_SEED)
+        cls.constant = list(GUIDANCE_BASKET)
 
     def test_default_is_exactly_option_a(self):
         self.assertEqual(self.basket, BASKET)
+
+    def test_declared_constant_is_the_default(self):
+        """S0d: GUIDANCE_BASKET is the single source of the default."""
+        self.assertEqual(self.constant, BASKET)
+        self.assertEqual(self.constant, self.basket)
 
     def test_default_is_not_the_old_seven_semi_basket(self):
         self.assertNotEqual(self.basket, OLD_DEFAULT)
@@ -60,10 +68,10 @@ class TestGuidanceBasketDefault(unittest.TestCase):
 class TestUniverseSeedCoverage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from athena_settings.model import UNIVERSE_SEED, AdvisorSettings
+        from athena_settings.model import UNIVERSE_SEED, standard_payload
 
         cls.seed = list(UNIVERSE_SEED)
-        cls.basket = AdvisorSettings().guidance_symbols
+        cls.basket = list(standard_payload().guidance_symbols)
 
     def test_every_basket_name_is_in_the_seed(self):
         missing = [s for s in self.basket if s not in self.seed]
@@ -123,34 +131,30 @@ class TestStaleCopyRemoved(unittest.TestCase):
         self.assertNotIn('placeholder=\\"QQQ, NVDA, SOXX\\">', pages)
 
     def test_athena_04_default_matches(self):
+        # S0d (§16.7 R10): the row now names the top-level retained field.
         doc = _text("docs/athena/04-settings-and-risk.md")
-        self.assertIn("| `advisor.guidance_symbols` | SPY, QQQ, IWM, EEM, SMH, NVDA |", doc)
+        self.assertIn("| `guidance_symbols` | SPY, QQQ, IWM, EEM, SMH, NVDA |", doc)
         self.assertNotIn("QQQ, NVDA, SOXX, AVGO, MRVL, MU, TSM", doc)
 
     def test_athena_13_default_matches(self):
         doc = _text("docs/athena/13-portfolio-advisor.md")
-        self.assertIn("| `advisor.guidance_symbols` | SPY, QQQ, IWM, EEM, SMH, NVDA |", doc)
+        self.assertIn("| `guidance_symbols` | SPY, QQQ, IWM, EEM, SMH, NVDA |", doc)
         self.assertIn("Guidance names default to `SPY`, `QQQ`, `IWM`, `EEM`, `SMH`, `NVDA`", doc)
 
     def test_settings_post_parser_accepts_the_new_basket(self):
-        """The /settings POST parser round-trips exactly these six names."""
-        from athena_orchestrator.pages import _posted_advisor
+        """S0d: the retained guidance parser round-trips exactly these six names."""
+        from athena_orchestrator.pages import _posted_guidance
 
-        form = {
-            "advisor_close_conf": ["0.65"],
-            "advisor_trim_conf": ["0.55"],
-            "advisor_max_conf": ["0.95"],
-            "guidance_symbols": ["SPY, QQQ, IWM, EEM, SMH, NVDA"],
-        }
-        payload, error = _posted_advisor(form, 15)
+        form = {"guidance_symbols": ["SPY, QQQ, IWM, EEM, SMH, NVDA"]}
+        symbols, error = _posted_guidance(form)
         self.assertEqual(error, "")
-        self.assertEqual(payload["guidance_symbols"], BASKET)
+        self.assertEqual(symbols, BASKET)
 
     def test_settings_card_renders_the_new_basket(self):
         from athena_settings.model import standard_payload
-        from athena_orchestrator.pages import _advisor_card
+        from athena_orchestrator.pages import _guidance_card
 
-        html = _advisor_card(standard_payload())
+        html = _guidance_card(standard_payload())
         self.assertIn('value="SPY, QQQ, IWM, EEM, SMH, NVDA"', html)
 
     def test_seed_test_expects_39(self):

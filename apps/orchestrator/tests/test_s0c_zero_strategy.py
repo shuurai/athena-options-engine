@@ -131,6 +131,17 @@ class TestDeletedModules(unittest.TestCase):
         self.assertEqual(len(set(DELETED_MODULES)), 14)
         self.assertEqual(len(FORBIDDEN_IMPORTS), 16)
 
+    def test_retired_payload_sections_are_absent(self):
+        """S0d (§16.7 R10): the four retired declared settings sections are
+        gone from SettingsPayload. Zero-strategy also means zero strategy
+        config fields stored in settings_versions.payload."""
+        from athena_settings.model import SettingsPayload
+
+        for section in ("strategy", "prediction", "advisor", "tactic_flags"):
+            self.assertNotIn(section, SettingsPayload.model_fields)
+        for retained in ("symbol_markets", "guidance_symbols"):
+            self.assertIn(retained, SettingsPayload.model_fields)
+
 
 class TestDataCycle(unittest.TestCase):
     def test_runtime_has_exactly_five_data_steps(self):

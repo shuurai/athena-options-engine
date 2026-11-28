@@ -151,18 +151,26 @@ class TestSettingsLayout(unittest.TestCase):
     # -- untouched behaviour ----------------------------------------------
     def test_existing_card_and_dispatch_behaviour_is_unchanged(self):
         src = PAGES.read_text(encoding="utf-8")
-        settings_body = src.split("def _settings(", 1)[1].split("def _prediction_page", 1)[0]
+        # S0d (§16.7 R10): the retired /prediction page is no longer a marker;
+        # _post_draft is the next top-level function after _settings.
+        settings_body = src.split("def _settings(", 1)[1].split("def _post_draft", 1)[0]
         self.assertIn("_trigger_lines_card(current)", settings_body)
         self.assertIn("_vix_card(conn, account)", settings_body)
         dispatch = src.split("def _post_settings", 1)[1]
         self.assertIn('action == "sync_vix"', dispatch)
         self.assertIn('"trigger_add", "trigger_remove"', dispatch)
 
-    def test_no_new_migration_or_settings_field(self):
+    def test_no_new_migration_and_guidance_symbols_retained(self):
+        # S0d (§16.7 R1/R2): the payload migration is read-time only, so no
+        # new SQL migration. The relocated D110 basket stays a declared field.
         migrations = list((ROOT / "packages/store/src/athena_store/migrations").glob("*.sql"))
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
         self.assertEqual(len(migrations), 53)
         self.assertIn("trigger_lines", SettingsPayload.model_fields)
+        self.assertIn("guidance_symbols", SettingsPayload.model_fields)
+        self.assertIn("symbol_markets", SettingsPayload.model_fields)
+        for retired in ("strategy", "prediction", "advisor", "tactic_flags"):
+            self.assertNotIn(retired, SettingsPayload.model_fields)
 
 
 class TestVixCardConsistency(unittest.TestCase):

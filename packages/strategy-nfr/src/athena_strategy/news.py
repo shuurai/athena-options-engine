@@ -2,8 +2,13 @@
 
 S0b (booklet 16 §16.2): the automatic AI sentiment scoring and the ingest-side
 wash-tag loop are gone. News stays as an information lens; no AI call is made
-from this module. ``tags_from_events`` remains until S0c removes its strategy
-consumers, so the canonical read-model reader suite is unchanged.
+from this module.
+
+S0d (booklet 16 §16.7 R4): the NewsSettings wash knobs retired. The calendar
+look-ahead windows and the wash-density defaults below are documented module
+constants, not hidden thresholds; ``tags_from_events`` is now a pure helper
+with explicit keyword parameters. Its single canonical reader call stays,
+so the canonical reader census remains 12.
 """
 
 from __future__ import annotations
@@ -71,6 +76,14 @@ _NEGATIVE = (
 )
 _POSITIVE = ("upgrade", "beat", "beats", "rally", "record", "surge", "surges", "raises")
 
+# S0d: retired NewsSettings strategy knobs become documented pure defaults.
+# No operator toggle is claimed; a new lens in S5 owns its own configuration.
+EARNINGS_LOOKAHEAD_DAYS = 7
+FED_LOOKAHEAD_DAYS = 7
+NEWS_WASH_WINDOW_DAYS = 3
+NEWS_WASH_SENTIMENT_BELOW = -0.3
+NEWS_WASH_MIN_NEGATIVE = 3
+
 
 def ingest_news(conn: psycopg.Connection, symbols: list[str], settings: SettingsPayload) -> int:
     """Fetch enabled sources and store new headlines plus calendar marks.
@@ -94,7 +107,7 @@ def ingest_news(conn: psycopg.Connection, symbols: list[str], settings: Settings
     if news.fed_calendar:
         log.info("news fed")
         _save_marks(conn, "FED", "", _fed_meetings())
-    for symbol, event_day, title in _earnings(symbols, today, news.earnings_near_days):
+    for symbol, event_day, title in _earnings(symbols, today, EARNINGS_LOOKAHEAD_DAYS):
         _save_marks(conn, "EARNINGS", symbol, [(event_day, title)])
     conn.commit()
     return stored
@@ -227,27 +240,36 @@ def page_text(html: str) -> tuple[str, str]:
 def tags_from_events(
     conn: psycopg.Connection,
     symbol: str,
-    settings: SettingsPayload,
     today: date | None = None,
+    *,
+    window_days: int = NEWS_WASH_WINDOW_DAYS,
+    sentiment_below: float = NEWS_WASH_SENTIMENT_BELOW,
+    min_negative: int = NEWS_WASH_MIN_NEGATIVE,
+    fed_window_days: int = FED_LOOKAHEAD_DAYS,
+    earnings_near_days: int = EARNINGS_LOOKAHEAD_DAYS,
 ) -> set[str]:
-    """NEWS_WASH, FED_EVENT, and EARNINGS_NEAR for one symbol."""
+    """NEWS_WASH, FED_EVENT and EARNINGS_NEAR tags for one symbol.
+
+    S0d: pure and settings-free (booklet 16 §16.7 R4). Every former
+    ``NewsSettings`` knob is now an explicit keyword argument with a
+    documented default. The canonical reader call is unchanged.
+    """
     day = today or datetime.now(ET).date()
-    news = settings.news
     tags: set[str] = set()
-    start = datetime.combine(day - timedelta(days=news.wash_window_days), datetime.min.time(), ET)
+    start = datetime.combine(day - timedelta(days=window_days), datetime.min.time(), ET)
     count = conn.execute(
         news_read.render("""
         SELECT count(*) FROM news_events
         WHERE symbol = %s AND sentiment < %s AND ts >= %s AND dismissed = false
         """),
-        (symbol, news.wash_sentiment_below, start),
+        (symbol, sentiment_below, start),
     ).fetchone()[0]
-    if count >= news.wash_min_negative:
+    if count >= min_negative:
         tags.add(NEWS_WASH)
     fed = conn.execute(
         "SELECT event_date FROM calendar_marks WHERE kind = 'FED' AND symbol = ''"
     ).fetchall()
-    if any(abs((row[0] - day).days) <= news.fed_window_days for row in fed):
+    if any(abs((row[0] - day).days) <= fed_window_days for row in fed):
         tags.add(FED_EVENT)
     earnings = conn.execute(
         """
@@ -256,7 +278,7 @@ def tags_from_events(
         """,
         (symbol,),
     ).fetchall()
-    if any(abs((row[0] - day).days) <= news.earnings_near_days for row in earnings):
+    if any(abs((row[0] - day).days) <= earnings_near_days for row in earnings):
         tags.add(EARNINGS_NEAR)
     return tags
 

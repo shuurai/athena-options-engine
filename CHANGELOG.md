@@ -171,3 +171,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-11-28 | Implement S0a: remove Strategy 3 shadow, keep P4 plumbing | [C-20261128-5](logs/2026-11-28.md#c-20261128-5) |
 | 2026-11-28 | Implement S0b: remove DSH / news strategy analysis / AI news coupling | [C-20261128-6](logs/2026-11-28.md#c-20261128-6) |
 | 2026-11-28 | Implement S0c: remove wheel engine, rewrite data cycle, cut strategy routes | [C-20261128-7](logs/2026-11-28.md#c-20261128-7) |
+| 2026-11-28 | Implement S0d: read-time settings payload migration and strategy-free config surface | [C-20261128-8](logs/2026-11-28.md#c-20261128-8) |

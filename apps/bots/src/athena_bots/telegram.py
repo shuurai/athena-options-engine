@@ -759,7 +759,7 @@ def _settings(database_url: str, actor: str, arg: str) -> str:
                 lines.append("privilege all_orders")
             return "\n".join(lines)
         if len(parts) != 2:
-            return "Use /settings get risk or /settings roll_dte 14"
+            return "Use /settings get risk or /settings max_contracts 3"
         key, raw = parts
         lines = []
         for account in accounts:
