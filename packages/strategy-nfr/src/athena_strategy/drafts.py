@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -229,9 +231,12 @@ def _tactic_on(settings: SettingsPayload, symbol: str, tactic: str, reason: str 
     if reason == "signaled_strangle" and flags.strangle and tactic in {"OPEN_CSP", "OPEN_CC"}:
         return True
     if tactic == "BUY":
-        from athena_strategy.wheel import may_buy
-
-        return may_buy(flags)
+        # S0c: wheel.may_buy retired. Same pure rule, local to the approval base.
+        legacy = bool(flags.long) and flags.intent != "income"
+        enabled = os.environ.get("ATHENA_MAY_BUY", "on").strip().lower() not in {"0", "off", "false", "no"}
+        if not enabled or flags.may_buy is None:
+            return legacy
+        return bool(flags.may_buy)
     flag = _TACTIC_FLAG.get(tactic)
     if flag is None:
         return True
@@ -584,9 +589,8 @@ def _guard_inputs(conn, account_id: str, symbol: str, expiry, opening: bool) -> 
         """,
         (symbol,),
     ).fetchall()
-    from athena_strategy.simbars import replay_cursor
-
-    today = replay_cursor(conn, symbol) or date.today()
+    # S0c: replay cursors retired with simbars.py; the live book uses today.
+    today = date.today()
     if isinstance(expiry, str) and expiry:
         try:
             expiry = date.fromisoformat(expiry[:10])
@@ -648,14 +652,9 @@ def _symbol_value(conn, account_id: str, symbol: str):
 
 
 def _stored_iv_rank(conn, account_id: str, symbol: str) -> int | None:
-    """Premium-ratio rank only. Not passed into the order gate."""
-    from athena_strategy.iv import PREMIUM_METHOD, iv_rank, iv_samples
-
-    samples = iv_samples(conn, symbol, PREMIUM_METHOD)
-    if not samples:
-        return None
-    minimum = load_active(conn, account_id).strategy.ivr_min_samples
-    return iv_rank(samples, samples[-1], minimum)
+    """S0c: iv.py retired; the premium-ratio rank is no longer in the base."""
+    del conn, account_id, symbol
+    return None
 
 
 def _tag_line(conn: psycopg.Connection, account_id: str, symbol: str) -> str:
@@ -773,18 +772,9 @@ def _symbol_in_replay(conn: psycopg.Connection, account_id: str, symbol: str) ->
 
 
 def last_tradeable_price(conn: psycopg.Connection, symbol: str) -> Decimal | None:
-    """Replay close, otherwise the live intraday print or the daily close.
-
-    Live rails and IV marks do not use this. They use the merged daily series.
-    """
+    """S0c: replay close lookups retired; live marketdata only."""
     from athena_marketdata.pricing import last_tradeable_price as market_price
-    from athena_strategy.simbars import in_replay, last_close
 
-    if in_replay(conn, symbol):
-        close = last_close(conn, symbol)
-        if close is None or close <= 0:
-            return None
-        return Decimal(close)
     return market_price(conn, symbol)
 
 
@@ -926,13 +916,7 @@ def stage_draft(
     if not _tactic_on(settings, symbol, tactic, reason):
         flag = _TACTIC_FLAG.get(tactic, "tactic")
         return {"id": None, "status": "skipped", "detail": f"{flag} is off", "contracts": contracts}
-    from athena_strategy.screener import outside_table
-
-    off_table = outside_table(
-        conn, settings, account_id, symbol, tactic, expiry, put_strike, call_strike, None, date.today(),
-    )
-    if off_table:
-        return {"id": None, "status": "skipped", "detail": off_table, "contracts": contracts}
+    # S0c: screener.py retired; no option-chain off-table gating in the base.
     opening = tactic in {"OPEN_STRANGLE", "OPEN_CSP", "OPEN_CC", "BUY"}
     simulated = _symbol_in_replay(conn, account_id, symbol)
     blocked = (
@@ -1596,8 +1580,6 @@ def _note_risk_block(
     orders_today=None,
     max_orders_per_day=None,
 ) -> None:
-    from athena_strategy.agents import write_risk_block
-
     ctx = _risk_block_context(conn, account_id, symbol)
     need = cash_need
     if need is None:
@@ -1637,7 +1619,15 @@ def _note_risk_block(
         earnings_in_days=ctx.get("earnings_in_days"),
         earnings_blackout_days=ctx.get("earnings_blackout_days"),
     )
-    write_risk_block(conn, account_id, symbol, reason, steps)
+    # S0c: agents.write_risk_block retired; keep the audit row locally.
+    conn.execute(
+        """
+        INSERT INTO decision_trails (account_id, symbol, source, outcome, summary, steps, simulated)
+        VALUES (%s, %s, 'risk', 'blocked', %s, %s::jsonb, false)
+        """,
+        (account_id, symbol.upper() if symbol else "—", reason, json.dumps(steps)),
+    )
+    conn.commit()
 
 
 def issue_link(conn: psycopg.Connection, draft_id: str, ttl_minutes: int) -> str:
@@ -1746,29 +1736,9 @@ def _amend_cap(conn, settings: SettingsPayload, account_id: str, symbol: str, ta
 
 
 def _listed(conn, settings: SettingsPayload, account_id: str, symbol: str, tactic: str, expiry, right: str, strike) -> bool:
-    if expiry is None or strike is None:
-        return False
-    from athena_strategy.screener import outside_table
-
-    put_strike = strike if right == "P" else None
-    call_strike = strike if right == "C" else None
-    reason = outside_table(
-        conn, settings, account_id, symbol, tactic, expiry, put_strike, call_strike, None, date.today(),
-    )
-    if reason:
-        return False
-    from athena_strategy.screener import has_choices, screener_enabled
-
-    if screener_enabled() and has_choices(conn, symbol):
-        return True
-    from athena_strategy.screener import load_choices
-
-    wanted = strike if isinstance(strike, Decimal) else Decimal(str(strike))
-    wanted_day = expiry if isinstance(expiry, date) else date.fromisoformat(str(expiry)[:10])
-    return any(
-        choice.expiry == wanted_day and choice.right == right and choice.strike == wanted
-        for choice in load_choices(conn, symbol)
-    )
+    """S0c: screener.py retired; no listed option choices in the base."""
+    del conn, settings, account_id, symbol, tactic, expiry, right, strike
+    return False
 
 
 def amend_view(conn: psycopg.Connection, draft_id: str) -> dict | None:
@@ -1793,10 +1763,8 @@ def amend_view(conn: psycopg.Connection, draft_id: str) -> dict | None:
     puts: list[tuple[date, Decimal]] = []
     calls: list[tuple[date, Decimal]] = []
     if tactic in {"OPEN_STRANGLE", "OPEN_CSP", "OPEN_CC"}:
-        from athena_marketdata.pricing import last_tradeable_price
-        from athena_strategy.screener import menu_rows
-
-        puts, calls = menu_rows(conn, settings, account_id, symbol, tactic, last_tradeable_price(conn, symbol), date.today())
+        # S0c: screener.py retired; the option-strike menu is empty.
+        puts, calls = [], []
         for choice_expiry, _strike in puts + calls:
             if choice_expiry not in expiries:
                 expiries.append(choice_expiry)

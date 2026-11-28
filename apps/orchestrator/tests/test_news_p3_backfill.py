@@ -477,9 +477,11 @@ class TestReaderSqlMatchesProduction(unittest.TestCase):
         self.assertIn("sentiment < %s AND effective_ts >= %s AND dismissed = false",
                       nb.NEWS_WASH_CANONICAL_SQL)
 
-    def test_news_score_orders_by_timestamp(self):
-        source = (ROOT / "packages/strategy-nfr/src/athena_strategy/indicators.py").read_text()
-        self.assertIn("ORDER BY ts", source)
+    def test_news_score_ordering_is_pinned_in_gate_and_read_model(self):
+        """S0c: indicators.py (the old score_sql consumer) is gone. The gate
+        constants and the untouched canonical read model still pin ordering."""
+        source = (ROOT / "packages/store/src/athena_store/news_read.py").read_text()
+        self.assertIn("ORDER BY ts, sentiment", source)
         self.assertIn("ORDER BY ts", nb.NEWS_SCORE_LEGACY_SQL)
         self.assertIn("ORDER BY effective_ts", nb.NEWS_SCORE_CANONICAL_SQL)
 

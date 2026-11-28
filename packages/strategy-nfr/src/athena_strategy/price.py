@@ -7,7 +7,6 @@ from decimal import Decimal
 
 import psycopg
 
-from athena_settings.model import SettingsPayload
 from athena_strategy.tags import OVERBOUGHT, OVERSOLD, PRICE_WEAK, RESISTANCE_TOUCH, SUPPORT_TOUCH, VOLUME_SPIKE
 
 log = logging.getLogger("athena.strategy")
@@ -71,34 +70,4 @@ def price_tags(
         average = sum(prior) / Decimal(len(prior))
         if average > 0 and volumes[-1] >= average * Decimal(volume_multiple):
             tags.add(VOLUME_SPIKE)
-    return tags
-
-
-def tags_from_prices(conn: psycopg.Connection, symbol: str, settings: SettingsPayload) -> set[str]:
-    from athena_strategy.simbars import load_daily
-
-    rows = load_daily(conn, symbol)
-    strategy = settings.strategy
-    needed = max(strategy.rsi_period + 1, strategy.level_lookback)
-    if len(rows) < needed:
-        log.info("price tags pending symbol=%s bars=%s", symbol, len(rows))
-        return set()
-    highs = [row[0] for row in rows]
-    lows = [row[1] for row in rows]
-    closes = [row[2] for row in rows]
-    volumes = [row[3] for row in rows]
-    tags = price_tags(
-        highs,
-        lows,
-        closes,
-        period=strategy.rsi_period,
-        overbought=strategy.rsi_overbought,
-        oversold=strategy.rsi_oversold,
-        lookback=strategy.level_lookback,
-        touch_pct=strategy.touch_pct,
-        volumes=volumes,
-        volume_multiple=strategy.volume_spike_multiple,
-    )
-    if tags:
-        log.info("price tags symbol=%s tags=%s", symbol, ",".join(sorted(tags)))
     return tags

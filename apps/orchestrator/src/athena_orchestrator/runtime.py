@@ -18,7 +18,7 @@ telegram_polling = False
 link_code = ""
 link_expires_at: datetime | None = None
 
-STEPS = ("Session", "Bars", "News", "DSH", "IV", "Phases", "Drafts", "Backup")
+STEPS = ("Session", "Bars", "News", "Drafts", "Backup")
 _LOCK = threading.Lock()
 _loop_seconds = 300
 _state = "waiting"

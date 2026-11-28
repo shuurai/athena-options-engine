@@ -468,6 +468,121 @@ enforced by §18.
   `test_news_p3_n3.test_dsh_sentiment_writer_is_not_wrapped`). No other reader
   test changes; `EXPECTED_SITES` stays 17.
 
+### 16.6 S0c interpretation rulings (2026-11-28, pre-implementation)
+
+The §16.2 S0c row stays frozen. A read-only survey of the real dependency graph
+found that the 13 delete targets are **not leaves**: `drafts.py` (the approval
+base), six retained pages in `pages.py`, `console.py`, `pulse.py`, `cockpit.py`,
+`guardian_view.py`, `price.py`, `pool.py`, `__init__.py` and six test files all
+import them. Deleting the modules verbatim would raise `ImportError` on the very
+pages the verification gate promises to smoke. These rulings are recorded
+**before** any S0c edit and are enforced by §19.
+
+- **R1 — effective delete set = 14 files, not 13.** §16.2 lists `screener.py`
+  twice; the unique set is `agents.py`, `wheel.py`, `phases.py`, `screener.py`,
+  `indicators.py`, `iv.py`, `budget.py`, `manage.py`, `mock.py`, `simbars.py`,
+  `forecast.py`, `advisor.py`, `legacy_tactics.py` (13). S0c also retires
+  `ai_client.py`, the temporary S0b bridge whose last consumers
+  (`agents.py`, `pool.py`, `test_rules.py`) are all gone after S0c — this
+  fulfils the last sentence of §16.5 R1. `sim.py` is **not** in the delete set:
+  it has zero strategy imports and owns `sim_runs` / `sim_bars`; it stays as
+  orphan data infrastructure. No table is dropped (S0e debt register).
+- **R2 — "strip strategy calls" is defined as zero imports, everywhere.**
+  In production code (`apps/` + `packages/strategy-nfr/`) there must be zero
+  top-level **and zero lazy** imports of any of the 14 deleted modules. Where a
+  retained function needs a pure helper from a deleted module, S0c either
+  (a) relocates a minimal pure equivalent locally, or (b) returns a neutral
+  value. No new strategy capability is added. This is stronger than the §16.2
+  gate ("zero strategy imports in loop/paper/pulse") and subsumes it.
+- **R3 — `drafts.py` import-safety trim, not S0d's semantic trim.** The 10 lazy
+  imports to delete targets are rewritten to strategy-free equivalents; the
+  public approval API (`ensure_paper_draft`, `expire_pending`, `draft_facts`,
+  `issue_link`, `apply_amend`, `amend_view`, `use_link`, `decide`) and the
+  `decide()` gate / account isolation are **byte-for-byte untouched**. S0d
+  still owns the "surgical trim of `drafts.py` internals" (option/IV/tactic
+  semantics + settings fields). Concretely:
+  `_tactic_on` → local `may_buy` equivalent using `TacticFlags`;
+  `_guard_inputs` / `last_tradeable_price` → `date.today()` / marketdata price
+  (no replay cursor); `_stored_iv_rank` → `None`; `propose` `outside_table` →
+  no off-table gating; `_note_risk_block` `write_risk_block` → local SQL note;
+  `_listed` / `amend_view` screener menu → no listed choices / empty menu.
+- **R4 — cycle rewrite.** `paper.py` becomes a data/monitor cycle:
+  `accounts → IB session → bars → news intake → drafts expiry → backup`, with
+  **no strategy emits** (no `evaluate_watchlist`, no agents/wheel/manage/
+  advisor/budget/IV/mock calls, no draft notification links). `ingest_news`
+  stays because S0b made it a pure information-lens intake, not a strategy
+  emit; the §16.2 arrow lists the strategy-free operations and does not
+  prohibit news. `runtime.STEPS` = `("Session", "Bars", "News", "Drafts",
+  "Backup")` (5 steps); the `"DSH"` / `"IV"` / `"Phases"` steps die here, which
+  closes the S0b deferral. `loop.py` keeps every daemon (guardian, regime,
+  Iris reconciler, telegram, control, console, order watch, FX) and its
+  `run_paper_cycle` wrapper; only its docstring is updated. `prompts.py`'s
+  NEWS_WASH sentence is deleted with its last consumers.
+- **R5 — routes / console.** Remove the 7 routes `/simulation /phase
+  /volatility /audit /prediction /orchestration /strategy`, their POST
+  dispatch in `pages.submit()`, their render functions and the strategy-only
+  helpers they alone use. `console.py` drops the 6 nav entries, the `/audit`
+  and `/simulation` badges, the cockpit `nfr board` link and the `/simulation`
+  JS nav-badge updater. The simulation control endpoints / POST actions /
+  settings sim-picker card stay: they import only `sim.py`, which has zero
+  strategy imports and owns orphan tables, so their removal belongs to S0d
+  (settings surface) and S0e (debt register), not to this batch. Kept routes:
+  `/ /drafts /news /universe /history /history.csv /positions /orders /book
+  /guard /iris /portfolio-analysis /accounts /risk /settings /skill`, plus
+  `strategy_events` SSE and the drafts rail. `.advisor-reason` CSS stays
+  (P7 proved `iris_view.render_draft_rail()` still emits it live).
+- **R6 — retained pages render strategy-free, not blank.** `/book` keeps the
+  data-only position heatmap and drops the RV/yield scatter + bucket/assignment
+  cards (they needed `indicators` / `budget`). `/iris` passes `signals = {}`
+  and keeps the report shell. `/risk` keeps profile/risk/account cards, drops
+  the volatility card and returns a disabled JSON for the threshold preview.
+  `/universe` drops the AI `price` suggestion action (kept the manual `trade`
+  action, which is the order base) and shows `—` for the retired IV-rank
+  column. `/drafts /news /history /positions /orders /accounts /settings
+  /skill /guard` keep their structure. Orphan-table reads (`iv_marks`,
+  `option_plans`, `symbol_phases`, `advisor_signals`) are SQL only and are
+  listed, not dropped, in the S0e debt register.
+- **R7 — universe lookup becomes deterministic.** `pool.store_profile` no
+  longer calls the AI classifier and no longer writes an `ai_calls` row; it
+  stores the public name / market cap / price pair and leaves `classifiers` /
+  `thesis` blank. Its signature is kept for `tasks.py` / `fill_symbol` call-site
+  compatibility; model/provider/token arguments become inert. `AISettings`
+  stays as a togglable config surface for §5.3 (§16.5 R4).
+- **R8 — canonical news invariant, with an honest reader count.** `news.py`
+  `tags_from_events`, the `/news` render, all `NewsSettings` wash knobs,
+  `news_read.SOURCE = CANONICAL`, the canonical CTE, `render()` / `score_sql()`
+  and `news_events` are **byte-for-byte untouched**; `NEWS_WASH` strategy
+  consumption dies only because its consumers are deleted, and the read-model
+  side stays S0d's job (§16.5 R3). But `test_news_p3_n3.py`'s
+  `READER_FILES` hard-codes three reader paths inside deleted modules
+  (`advisor.py` 1, `agents.py` 2, `indicators.py` 1) and the retired
+  `/audit` render held one more `pages.py` site. Ruling: the AST suite's
+  `READER_FILES` is updated to the 6 surviving reader files and
+  `EXPECTED_SITES` becomes **12** (honest −5 = 4 deleted strategy readers + 1
+  retired audit-page reader). Every surviving reader stays wrapped;
+  `guardian_regime._NEWS_SQL` is still counted by name. The two tests that
+  pinned `indicators.py` as the sole `score_sql` consumer are retired —
+  `score_sql()` itself stays in the untouched read model. This is a change to
+  the *reader census*, not to the canonical read model, and is reported as an
+  honest test delta. S0b's "17 unchanged" gate applied only while those
+  strategy modules still existed; S0c deletes them.
+- **R9 — honest test delta.** `test_wheel.py` and `test_screener.py` retire
+  whole (every test imports a deleted module). `test_rules.py` and
+  `test_workflows.py` are split: strategy-chain / AI / replay / IV / wheel
+  tests retire, while approvals, account isolation, `decide()`, no-orders-
+  without-approval, SSE/Iris, settings and money regressions stay.
+  `test_iris_p1.py` / `test_d111_vix.py` drop their `advisor.today_signals`
+  patches. A new `test_s0c_zero_strategy.py` adds static guards (no deleted
+  modules, no strategy imports in production, 5-step cycle, kept-route map)
+  plus mutation traps. Every removed test is reported as removed behavior,
+  never as a hidden failure.
+- **R10 — verification gate.** Full suite green with an honest count delta;
+  `news_read` AST suite green with `EXPECTED_SITES = 12` (R8); route smoke on
+  every kept page; `compileall`; `uv lock --check`; `git diff --check`; wheel
+  with no deleted module; ledger machine check; 2/2 mutation traps fail when
+  broken and restore byte-identically; residual grep proves zero deleted-module
+  imports in production code.
+
 ---
 
 ## 17. S0a delivery record (2026-11-28, `C-20261128-5`)
@@ -504,3 +619,29 @@ canonical read model and 17-site reader suite are unchanged.
 | R4 residual grep | Zero `athena_strategy.dsh` imports, zero `dsh.py`, zero `enrich_sentiment` / `read_article` / `parse_scores` / `set_score_listener` / `DSH_SRC` in production code. Remaining hits are the S0b guard's own symbol list and the literal `"DSH"` provider label in `AISettings` / `MODELS` / `normalize_provider` (kept for §5.3) plus `ai_client.py`'s local chat backend. |
 | Rollback | `git revert <sha>` restores `dsh.py`, the ingest calls, the listener wiring, the two static assertions and deletes `ai_client.py` / `test_s0b_news.py`; no migration involved |
 | Next | **S0c** — wheel / options strategy engine + cycle rewrite + route cuts (§16.2) |
+
+
+---
+
+## 19. S0c delivery record (2026-11-28, `C-20261128-7`)
+
+**Status**: ✅ S0c shipped on `strategy/sma20-sma50-crossover`. The wheel / options
+strategy engine is gone. The runtime is a zero-strategy base: a 5-step data/monitor
+cycle, a strategy-free route map, 14 surviving strategy modules and zero
+deleted-module imports anywhere in production.
+
+| Item | Result |
+|---|---|
+| Contract first | §16.6 R1–R10 written **before** any edit, resolving the frozen §16.2 "delete 13 leaves" assumption against the real dependency graph (14 effective files + 10 consumers). R5 and R8 were revised during the read-only survey: `sim.py` is replay data infrastructure (kept), and the 17-site reader census drops to an honest 12. |
+| Deleted | 14 files: `agents.py`, `wheel.py`, `phases.py`, `screener.py`, `indicators.py`, `iv.py`, `budget.py`, `manage.py`, `mock.py`, `simbars.py`, `forecast.py`, `advisor.py`, `legacy_tactics.py`, `ai_client.py` (the temporary S0b bridge). `dsh.py` / `strategy3.py` were already retired in S0b / S0a. `price.tags_from_prices()` went with its only consumer. |
+| Kept | `drafts.py` approval base (`decide()` gate / account isolation byte-for-byte untouched); `news.py` + `news_read.py` canonical read model; `pool.py`, `price.py`, `regime.py`, `schemas.py`, `tags.py`, `classifiers.py`, `types.py`, `draft_facts.py`; P4 plumbing `trading_calendar.py` / `gap_audit.py` / `weekly.py`; `sim.py` replay data infrastructure; SSE / Iris; drafts / approvals / orders; account controls, guardian, accounts, risk / settings / skill; togglable configs. |
+| Cycle rewrite | `paper.py` → `accounts → IB session → bars → news intake → drafts expiry → backup` with **no strategy emits**; `runtime.STEPS = ("Session", "Bars", "News", "Drafts", "Backup")` (5 steps); `loop.py` keeps every daemon (docstring only); `prompts.py` NEWS_WASH sentence removed. |
+| Routes / console | 7 retired (`/simulation /phase /volatility /audit /prediction /orchestration /strategy`) with their POST dispatch, ~35 strategy-only helpers and 6 nav entries; 15 kept routes render strategy-free. Simulation control endpoints / POST actions / settings sim-picker card stay (S0d/S0e). |
+| Deterministic surfaces | `pool.store_profile` no longer calls an AI classifier or writes an `ai_calls` row; `drafts.py`'s 10 lazy imports replaced by local pure equivalents; `pulse.py` / `cockpit.py` / `guardian_view.py` / `pages.py` / `console.py` stripped of strategy calls. |
+| Bug found by route smoke | `/book` raised `NameError` on `_INTENT_LABELS`, deleted with the strategy helpers but still needed by the retained data-only position heatmap. Restored as a pure presentation constant and pinned by `test_s0c_zero_strategy.TestKeptPagesRender`. |
+| Canonical news invariant | `news.py`, `news_read.SOURCE = CANONICAL`, canonical CTE, `render()` / `score_sql()`, `news_events` and all wash knobs untouched. Only the **reader census** changed: 17 → 12 sites across 6 surviving files (R8). |
+| Honest test delta | Full suite **967/967 OK (skipped=1)** from 1030/1030 (skipped=2) = **−63**: −80 retired strategy behavior (`test_screener.py` 18, `test_rules.py` 38, `test_iris_p1.py` 11, `test_guardian_r7.py` 6, `test_guidance_basket.py` 5, `test_news_p3_n3.py` 2) + 17 new S0c guards. `test_wheel.py` / `test_workflows.py` contribute 0 "Ran" tests at HEAD (module-level `setUpModule` skip); deleting `test_wheel.py` retires one of the two skips. `news_read` AST suite 46 → 44 with `EXPECTED_SITES = 12`. |
+| Verification | Full suite 967/967; AST suite 44/44; S0b + S0c focused 23/23; all 15 kept routes smoke-render; compileall OK; `uv lock --check` 29; `git diff --check` clean; wheel 14 modules with zero deleted modules; residual grep zero deleted-module imports in `apps/*/src` + `packages/*/src`; 2/2 mutation traps failed when broken and restored byte-identically; ledger machine check 144/144. |
+| Explicitly not done | No migration, no table drop, no engine / 7799 restart. Orphan tables (`iv_marks`, `chain_marks`, `option_plans`, `option_choices`, `mock_signals`, `advisor_signals`, `symbol_phases`, …) left for the S0e debt register. `news_read.py`'s docstring still says "17 readers" / "indicators.py" — copy-only S0d debt; the read-model code is untouched per R8. |
+| Rollback | `git revert <sha>` restores the 14 modules, the 8-step cycle, the 7 routes and the retired tests, and deletes `test_s0c_zero_strategy.py`; no migration involved. |
+| Next | **S0d** — settings / prompts surface trim (strategy fields, `NewsSettings` wash knobs, sim-picker card, stale read-model copy) per §16.2. |

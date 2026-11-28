@@ -354,7 +354,6 @@ class TestEnglishConsistentUI(unittest.TestCase):
             patch.object(pages, "load_active", return_value=standard_payload()),
             patch.object(pages, "_position_rows", return_value=[]),
             patch.object(pages, "_pending_drafts", return_value=[]),
-            patch("athena_strategy.advisor.today_signals", return_value={}),
             patch.object(gr, "latest_label", return_value=found),
         ):
             body = pages._iris_page(_RecordingConn(), "U1", {})["body"]

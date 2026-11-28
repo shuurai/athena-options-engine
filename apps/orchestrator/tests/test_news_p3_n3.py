@@ -1,7 +1,7 @@
 """§6.3 N3 / §26 — canonical news read model (V2-P3 batch 3).
 
-This batch is a **dark launch**. The read model and all 17 reader wrappers are
-complete and verified, but ``news_read.SOURCE`` ships as ``LEGACY`` because
+This batch is a **dark launch**. The read model and all 17 reader wrappers were
+complete and verified, but ``news_read.SOURCE`` shipped as ``LEGACY`` because
 §26.2's two data-plane preconditions are not met: §25's six-item gate was a
 transaction-internal dry-run (ROLLBACK), so the live canonical tables are still
 empty, and §26.4 forbids starting the engine to observe runtime N2 dual-write
@@ -20,9 +20,14 @@ Pinned here:
   (UTC, identity-only) is NOT exposed to readers;
 * R2: only ``news_score`` gets the deterministic ``ORDER BY ts, sentiment``
   tie-break, and only on the canonical path; ``ORDER BY ts DESC`` is untouched;
-* all 17 non-test readers are wrapped; the three writers / dismiss UPDATE
+* all 12 non-test readers are wrapped (S0c census, §16.6 R8); the three writers / dismiss UPDATE
   are not (the DSH sentiment UPDATE was removed with S0b);
 * no new migration (53), and ``news_read.py`` is auto-included in the wheel.
+
+S0c (booklet 16 §16.6 R8): the wheel/options engine is gone, so the reader
+census is now **12** across 6 surviving files (was 17 across 9). The canonical
+read model itself is byte-for-byte unchanged; only the census was made honest,
+and the two ``score_sql`` consumer assertions retired with ``indicators.py``.
 """
 
 from __future__ import annotations
@@ -43,15 +48,12 @@ READ_SRC = STORE / "news_read.py"
 READER_FILES = {
     "apps/bots/src/athena_bots/telegram.py": 1,
     "apps/orchestrator/src/athena_orchestrator/console.py": 1,
-    "apps/orchestrator/src/athena_orchestrator/pages.py": 7,
+    "apps/orchestrator/src/athena_orchestrator/pages.py": 6,
     "apps/orchestrator/src/athena_orchestrator/iris_view.py": 2,
     "apps/orchestrator/src/athena_orchestrator/guardian_regime.py": 1,
-    "packages/strategy-nfr/src/athena_strategy/advisor.py": 1,
-    "packages/strategy-nfr/src/athena_strategy/agents.py": 2,
-    "packages/strategy-nfr/src/athena_strategy/indicators.py": 1,
     "packages/strategy-nfr/src/athena_strategy/news.py": 1,
 }
-EXPECTED_SITES = sum(READER_FILES.values())
+EXPECTED_SITES = sum(READER_FILES.values())  # S0c: 12, was 17 (§16.6 R8)
 
 _SQL_WITH_ORDER_BY_TS = """
 SELECT sentiment FROM news_events
@@ -273,7 +275,7 @@ class TestCanonicalCTEShape(unittest.TestCase):
 
 class TestReaderWiring(unittest.TestCase):
     def test_expected_site_count(self):
-        self.assertEqual(EXPECTED_SITES, 17)
+        self.assertEqual(EXPECTED_SITES, 12)
 
     def test_all_sites_are_wrapped(self):
         found = {}
@@ -322,18 +324,6 @@ class TestReaderWiring(unittest.TestCase):
         self.assertIn("(ts AT TIME ZONE 'America/New_York')::date = %s", values[0])
         self.assertNotIn("AT TIME ZONE 'UTC'", values[0])
 
-    def test_only_indicators_uses_score_sql(self):
-        users = [
-            rel for rel in READER_FILES
-            if "news_read.score_sql(" in (ROOT / rel).read_text()
-        ]
-        self.assertEqual(users, ["packages/strategy-nfr/src/athena_strategy/indicators.py"])
-
-    def test_indicators_uses_score_sql_for_news_score(self):
-        text = (ROOT / "packages/strategy-nfr/src/athena_strategy/indicators.py").read_text()
-        self.assertIn("news_read.score_sql(", text)
-        self.assertIn("ORDER BY ts\n", text)
-
     def test_writers_are_not_wrapped(self):
         text = (ROOT / "packages/strategy-nfr/src/athena_strategy/news.py").read_text()
         self.assertEqual(text.count("INSERT INTO news_events"), 2)
@@ -366,7 +356,7 @@ class TestNoSchemaChange(unittest.TestCase):
 
 
 class TestCutbackPath(unittest.TestCase):
-    def test_flipping_back_to_legacy_restores_all_17_bodies(self):
+    def test_flipping_back_to_legacy_restores_every_reader_body(self):
         # Since the §27.11 activation the default is CANONICAL; the cutback is
         # the explicit source=LEGACY override (one line: SOURCE = LEGACY).
         with patch.object(news_read, "SOURCE", news_read.LEGACY):

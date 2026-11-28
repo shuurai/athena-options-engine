@@ -20,7 +20,6 @@ from psycopg.types.json import Jsonb
 from athena_marketdata import vixfeed
 from athena_orchestrator import guardian_regime as gr
 from athena_orchestrator import guardian_schedule as gs
-from athena_strategy import agents as ag
 from athena_strategy import regime as rg
 
 UTC = timezone.utc
@@ -62,7 +61,7 @@ class _FakeStore:
             return _Cursor([])
         if "INSERT INTO market_bars" in flat:
             return _Cursor([])
-        if "SELECT label, close_bias, inputs" in flat:   # agents._regime_line
+        if "SELECT label, close_bias, inputs" in flat:   # regime label read
             if not self.label:
                 return _Cursor([])
             day, run, label, bias, _ev, inputs, _ts = self.label
@@ -557,42 +556,6 @@ class TestPromptLine(unittest.TestCase):
                 raise RuntimeError("no table")
 
         self.assertIsNone(gr.prompt_line(_Broken(), "U1"))
-
-    def test_agents_context_carries_the_same_gate(self):
-        """agents reads the table directly so strategy never imports the web layer."""
-        row = (date(2026, 11, 24), "C", "dead_cat", "bounce_likely_fades", {},
-               {"vix_level": 18.0}, datetime(2026, 11, 24, 17, 30, tzinfo=UTC))
-        self.assertIn("dead_cat", ag._regime_line(_FakeStore(label=row), "U1"))
-        blind = (date(2026, 11, 24), "C", "insufficient_data", "insufficient_data", {},
-                 {}, datetime(2026, 11, 24, 17, 30, tzinfo=UTC))
-        self.assertEqual(ag._regime_line(_FakeStore(label=blind), "U1"), "")
-
-    def test_agents_regime_line_never_raises(self):
-        class _Broken:
-            def execute(self, *_a, **_k):
-                raise RuntimeError("no table")
-
-        self.assertEqual(ag._regime_line(_Broken(), "U1"), "")
-
-
-class TestFillPromptRegime(unittest.TestCase):
-    def test_regime_is_appended_when_the_template_lacks_a_slot(self):
-        out = ag.fill_prompt("Base prompt", {"regime": "Midday Regime: VIX 18.00.",
-                                             "numbers": ""})
-        self.assertTrue(out.endswith("Midday Regime: VIX 18.00."))
-        self.assertTrue(out.startswith("Base prompt"))
-
-    def test_empty_regime_appends_nothing(self):
-        self.assertEqual(ag.fill_prompt("Base prompt", {"regime": ""}), "Base prompt")
-
-    def test_template_placeholder_is_substituted_not_appended(self):
-        out = ag.fill_prompt("A {{regime}} B", {"regime": "R"})
-        self.assertEqual(out, "A R B")
-
-    def test_numbers_channel_is_unchanged(self):
-        out = ag.fill_prompt("Base", {"numbers": "rv 22", "regime": ""})
-        self.assertIn("Numbers: rv 22", out)
-
 
 # ---------------------------------------------------------------------------
 # Read-only cards

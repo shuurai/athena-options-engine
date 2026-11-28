@@ -175,7 +175,6 @@ def _standing_agents() -> dict[str, AgentPrompt]:
         "Strangle": AgentPrompt(
             system=(
                 "You may propose one short strangle, or stay quiet.\n"
-                "Propose only when NEWS_WASH and RV_HIGH are both present.\n"
                 "One short put and one short call, each with a limit. When a strangle table is present, choose from that table. Otherwise use the listed table. Do not name a strike that is not in the table you use.\n"
                 "Do not choose a size.\n"
                 'Reply with JSON only: {"quiet":true} or {"quiet":false,"expiry":"YYYY-MM-DD","put_strike":0,"put_limit":0,"call_strike":0,"call_limit":0,"reason":""}'

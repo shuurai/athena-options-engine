@@ -15,7 +15,7 @@ from athena_exec.options import choose_expiry, choose_strikes, expiry_band, stri
 from athena_exec.slots import cash_open, draft_allowed, observe_allowed, slot_state
 from athena_marketdata.pricing import Bar
 from athena_orchestrator.money import DASH, cash_rows, convert, ledger, marked, report_currency, show
-from athena_orchestrator.pages import PROFILES, _audit_result_html, _audit_status_tag, _audit_tr, _position_nlv_stat, sim_targets
+from athena_orchestrator.pages import PROFILES, _position_nlv_stat, sim_targets
 from athena_orchestrator.runtime import (
     begin,
     bind_progress,
@@ -46,44 +46,9 @@ from athena_settings.resolve import (
     prediction_token,
     scoring_model,
 )
-from athena_strategy.ai_client import request_body
 from athena_strategy.schemas import parse_response
-from athena_strategy.screener import _listed
-from athena_strategy.agents import (
-    _bars,
-    _context,
-    _drafts,
-    _headlines,
-    _label,
-    _last_close,
-    _number,
-    _plan,
-    _position_cap,
-    _prior_rail,
-    _pullback,
-    _proposal_block,
-    _proposal_text,
-    _propose_one,
-    _rail,
-    _result_line,
-    _run_symbol,
-    _shares,
-    _show,
-    _staged_step,
-    _tag_set,
-    _trail_context,
-    _trail_outcome,
-    fill_prompt,
-    parse_json,
-    run_legacy_signaled,
-)
 from athena_strategy.classifiers import clean_classifiers
-from athena_strategy.indicators import compute, realized_vol
-from athena_strategy.iv import estimated_iv, iv_rank
 from athena_strategy.draft_facts import format_draft_reason, moneyness
-from athena_strategy.manage import management_tactic
-from athena_strategy.legacy_tactics import choose_tactic
-from athena_strategy.phases import choose_phase, evaluate_symbol
 from athena_strategy.pool import clean_symbol, lookup_company, parse_chart, parse_finviz
 from athena_strategy.price import price_tags, rsi
 from athena_strategy.tags import DIP_BOUGHT, LOWER_RAIL, NEWS_WASH, PRICE_WEAK, PULLBACK, TAG_REGISTRY, VOLUME_SPIKE
@@ -814,67 +779,6 @@ class OptionsAndSlotsTest(unittest.TestCase):
         self.assertEqual(strikes, [200.0, 205.0])
 
 
-class PricePhaseTest(unittest.TestCase):
-    def test_rsi_needs_period_plus_one(self) -> None:
-        self.assertIsNone(rsi([Decimal("1"), Decimal("2")], 2))
-        rising = [Decimal(index) for index in range(1, 6)]
-        self.assertEqual(rsi(rising, 2), Decimal(100))
-
-    def test_support_and_resistance_inside_the_band(self) -> None:
-        lows = [Decimal("100")] * 5
-        highs = [Decimal("110")] * 5
-        support = price_tags(highs, lows, [Decimal("100")] * 5, period=14, overbought=70, oversold=30, lookback=5, touch_pct=1)
-        self.assertIn("SUPPORT_TOUCH", support)
-        resistance = price_tags(
-            highs, lows, [Decimal("110")] * 5, period=14, overbought=70, oversold=30, lookback=5, touch_pct=1
-        )
-        self.assertIn("RESISTANCE_TOUCH", resistance)
-        weak = price_tags(
-            [Decimal("10")] * 6,
-            [Decimal("9")] * 6,
-            [Decimal("12"), Decimal("12"), Decimal("12"), Decimal("12"), Decimal("12"), Decimal("8")],
-            period=14,
-            overbought=70,
-            oversold=30,
-            lookback=5,
-            touch_pct=1,
-            volumes=[Decimal("1")] * 5 + [Decimal("10")],
-        )
-        self.assertIn("PRICE_WEAK", weak)
-        self.assertIn("VOLUME_SPIKE", weak)
-
-    def test_phase_steps_and_open_tactics(self) -> None:
-        settings = standard_payload()
-        self.assertEqual(choose_phase("P1", set(), 0, settings), "P3")
-        self.assertEqual(choose_phase("P1", set(), -5, settings), "P1")
-        self.assertEqual(choose_phase("P1", {NEWS_WASH, _legacy("H")}, -2, settings), "P1")
-        self.assertEqual(choose_phase("P1", {_legacy("L")}, 2, settings), "P1")
-        self.assertEqual(choose_phase("P4", {"OVERBOUGHT"}, 7, settings), "P5")
-        self.assertEqual(choose_phase("P5", set(), -20, settings), "P1")
-        self.assertEqual(choose_phase("P2", set(), None, settings), "P1")
-        self.assertEqual(choose_phase("P1", {PRICE_WEAK, VOLUME_SPIKE}, None, settings), "P2")
-        self.assertEqual(choose_tactic("P2", {_legacy("H"), NEWS_WASH}, False, False), "HOLD")
-        self.assertEqual(choose_tactic("P4", {"OVERSOLD", "SUPPORT_TOUCH"}, False, False), "OPEN_CSP")
-        self.assertEqual(choose_tactic("P5", {"OVERBOUGHT"}, True, False), "OPEN_CC")
-        self.assertEqual(choose_tactic("P1", set(), False, False), "HOLD")
-
-    def test_evaluate_symbol_stores_open_as_hold(self) -> None:
-        conn = _Conn()
-        with patch("athena_strategy.phases._load", return_value=("P4", set())):
-            evaluate_symbol(
-                conn,
-                standard_payload(),
-                "ZZT",
-                "ZZTEST",
-                tags={"OVERSOLD", "SUPPORT_TOUCH"},
-                event_offset=2,
-            )
-        _sql, params = conn.calls[-1]
-        self.assertEqual(params[2], "P4")
-        self.assertEqual(params[4], "HOLD")
-        self.assertTrue(conn.committed)
-
-
 class DraftFactsTest(unittest.TestCase):
     def test_moneyness_band_and_sides(self) -> None:
         self.assertEqual(moneyness(Decimal("100"), Decimal("100"), "P"), "ATM")
@@ -888,541 +792,6 @@ class DraftFactsTest(unittest.TestCase):
     def test_format_draft_reason_adds_counsel(self) -> None:
         self.assertEqual(format_draft_reason("Close now.", "Take shares"), "Close now.\n\nCounsel: Take shares")
         self.assertEqual(format_draft_reason("Close now.", ""), "Close now.")
-
-
-class AdvisorRulesTest(unittest.TestCase):
-    def test_advisor_acts_thresholds(self) -> None:
-        from athena_settings.model import AdvisorSettings
-        from athena_strategy.manage import _advisor_acts
-
-        settings = AdvisorSettings()
-        self.assertFalse(_advisor_acts({"action": "hold", "confidence": 0.9}, type("S", (), {"advisor": settings})()))
-        self.assertTrue(_advisor_acts({"action": "trim", "confidence": 0.6}, type("S", (), {"advisor": settings})()))
-        self.assertFalse(_advisor_acts({"action": "close", "confidence": 0.6}, type("S", (), {"advisor": settings})()))
-        self.assertTrue(_advisor_acts({"action": "close", "confidence": 0.7}, type("S", (), {"advisor": settings})()))
-
-    def test_advisor_size_exits_or_halves(self) -> None:
-        from athena_strategy.manage import _advisor_quantity, _advisor_tactic
-
-        self.assertEqual(_advisor_tactic("take_profit"), "CLOSE")
-        self.assertEqual(_advisor_tactic("close"), "CLOSE")
-        self.assertEqual(_advisor_tactic("trim"), "TRIM")
-        self.assertEqual(_advisor_quantity("close", 100), 100)
-        self.assertEqual(_advisor_quantity("take_profit", 100), 100)
-        self.assertEqual(_advisor_quantity("trim", 100), 50)
-        self.assertEqual(_advisor_quantity("trim", 1), 1)
-
-    def test_guidance_price_uses_the_ib_print(self) -> None:
-        from athena_strategy.advisor import _quote_line
-
-        self.assertIsNone(_quote_line("QQQ", None, Decimal("100")))
-        self.assertEqual(_quote_line("QQQ", Decimal("110"), Decimal("100")), "QQQ 110 (+10.0%)")
-        self.assertEqual(_quote_line("QQQ", Decimal("110"), None), "QQQ 110")
-
-    def test_advisor_lowers_profit_take_threshold(self) -> None:
-        from athena_settings.model import AdvisorSettings
-        from athena_strategy.manage import management_tactic
-
-        choice = management_tactic(
-            sec_type="OPT",
-            quantity=Decimal("-1"),
-            avg_price=Decimal("2"),
-            market_price=Decimal("1.2"),
-            expiry=date(2026, 12, 18),
-            today=TODAY,
-            roll_dte=21,
-            profit_take_pct=50,
-        )
-        self.assertIsNone(choice)
-        choice = management_tactic(
-            sec_type="OPT",
-            quantity=Decimal("-1"),
-            avg_price=Decimal("2"),
-            market_price=Decimal("1.2"),
-            expiry=date(2026, 12, 18),
-            today=TODAY,
-            roll_dte=21,
-            profit_take_pct=35,
-        )
-        self.assertIsNotNone(choice)
-        self.assertEqual(choice[0], "CLOSE")
-
-
-class ManageTest(unittest.TestCase):
-    def test_a_short_dated_option_does_not_roll(self) -> None:
-        self.assertIsNone(
-            management_tactic(
-                sec_type="OPT",
-                quantity=Decimal("-1"),
-                avg_price=Decimal("2"),
-                market_price=Decimal("1.8"),
-                expiry=date(2026, 10, 20),
-                today=TODAY,
-                roll_dte=21,
-                profit_take_pct=50,
-            )
-        )
-
-    def test_captured_premium_closes_a_short(self) -> None:
-        tactic, reason = management_tactic(
-            sec_type="OPT",
-            quantity=Decimal("-1"),
-            avg_price=Decimal("2"),
-            market_price=Decimal("0.5"),
-            expiry=date(2026, 12, 18),
-            today=TODAY,
-            roll_dte=21,
-            profit_take_pct=50,
-            strike=Decimal("150"),
-            right="P",
-            spot=Decimal("148"),
-        )
-        self.assertEqual(tactic, "CLOSE")
-        self.assertIn("75%", reason)
-        self.assertIn("ITM", reason)
-        self.assertIn("assignment", reason.lower())
-
-    def test_otm_close_notes_assignment_unlikely(self) -> None:
-        tactic, reason = management_tactic(
-            sec_type="OPT",
-            quantity=Decimal("-1"),
-            avg_price=Decimal("2"),
-            market_price=Decimal("0.2"),
-            expiry=date(2026, 12, 18),
-            today=TODAY,
-            roll_dte=21,
-            profit_take_pct=50,
-            strike=Decimal("140"),
-            right="P",
-            spot=Decimal("150"),
-        )
-        self.assertEqual(tactic, "CLOSE")
-        self.assertIn("OTM", reason)
-        self.assertIn("unlikely", reason.lower())
-
-    def test_a_long_stock_is_neither(self) -> None:
-        self.assertIsNone(
-            management_tactic(
-                sec_type="STK",
-                quantity=Decimal("1"),
-                avg_price=Decimal("20"),
-                market_price=Decimal("10"),
-                expiry=None,
-                today=TODAY,
-                roll_dte=21,
-                profit_take_pct=50,
-            )
-        )
-        self.assertIsNone(
-            management_tactic(
-                sec_type="OPT",
-                quantity=Decimal("1"),
-                avg_price=Decimal("2"),
-                market_price=Decimal("3"),
-                expiry=date(2026, 12, 18),
-                today=TODAY,
-                roll_dte=21,
-                profit_take_pct=50,
-            )
-        )
-
-
-class AgentsTest(unittest.TestCase):
-    def test_fill_and_parse(self) -> None:
-        self.assertEqual(fill_prompt("{{symbol}} {{last}}", {"symbol": "NVDA", "last": "10"}), "NVDA 10")
-        self.assertEqual(parse_json('note {"a": 1} tail'), {"a": 1})
-        self.assertEqual(parse_json("not json"), {})
-        self.assertEqual(parse_json("[1, 2]"), {})
-
-    def test_rails_use_63_sessions_and_the_prior_window(self) -> None:
-        bars = [
-            Bar(
-                day=date.min,
-                open=Decimal(index + 5),
-                high=Decimal(index + 10),
-                low=Decimal(index),
-                close=Decimal(index + 5),
-                volume=Decimal(0),
-            )
-            for index in range(80)
-        ]
-        self.assertEqual(_rail(bars, "high", 63), Decimal(89))
-        self.assertEqual(_rail(bars, "low", 63, high=False), Decimal(17))
-        self.assertEqual(_prior_rail(bars, "high"), max(row.high for row in bars[:-21][-63:]))
-        self.assertIsNone(_prior_rail(bars[:10], "high"))
-        self.assertIsNone(_rail([], "high", 63))
-
-    def test_short_history_renames_the_range(self) -> None:
-        short = range_names(40)
-        self.assertEqual(short["range_high_tag"], "HIGH_RANGE")
-        self.assertEqual(short["range_low_tag"], "LOW_RANGE")
-        self.assertEqual(short["range_sessions"], "40")
-        location = default_agents()["Location"]
-        text = fill_prompt(location.system + "\n" + location.execution, short)
-        self.assertNotIn("52-week", text)
-        self.assertNotIn("252-session", text)
-        self.assertIn("HIGH_RANGE", text)
-        long = fill_prompt(location.system, range_names(300))
-        self.assertIn("52-week", long)
-        self.assertIn("HIGH_52W", long)
-
-    def test_helpers_and_result_lines(self) -> None:
-        self.assertEqual(_show(Decimal("2.50")), "2.5")
-        self.assertEqual(_show(None), "unknown")
-        self.assertIsNone(_number("0"))
-        self.assertIsNone(_number("nope"))
-        self.assertEqual(_number("1.5"), Decimal("1.5"))
-        self.assertEqual(_label("OPEN_CSP"), "CSP")
-        self.assertEqual(_listed(None), ("none", "none"))
-        plan = {
-            "expiry": "20261120",
-            "put_strike": Decimal("170"),
-            "call_strike": Decimal("190"),
-            "put_limit": Decimal("2.5"),
-            "call_limit": Decimal("1"),
-        }
-        puts, calls = _listed(plan)
-        self.assertIn("put 170", puts)
-        self.assertIn("call 190", calls)
-        self.assertEqual(_proposal_text({"quiet": True}), "none")
-        self.assertEqual(_proposal_text({"error": "down"}), "none")
-        block = _proposal_block({"CSP": {"quiet": False, "strike": 170}})
-        self.assertIn("CSP:", block)
-        self.assertEqual(_result_line("Location", {"tags": ["LOWER_RAIL"]}, ""), "LOWER_RAIL")
-        self.assertEqual(_result_line("News", {"news_wash": True}, ""), "News wash")
-        self.assertEqual(_result_line("CSP", {"quiet": False, "strike": 170, "limit": 2}, ""), "170 limit 2")
-        self.assertEqual(_result_line("Purchase", {"quiet": False, "limit": 10}, ""), "Buy 10")
-        self.assertEqual(_result_line("Strangle", {"quiet": False, "put_strike": 1, "call_strike": 2}, ""), "Put 1 call 2")
-        self.assertEqual(_result_line("Universe", {"classifiers": "SEMIS,AI_NARRATIVE"}, ""), "SEMIS, AI_NARRATIVE")
-        self.assertEqual(_result_line("Consolidator", {"drafts": [{"id": "draft_a"}]}, ""), "draft_a")
-        self.assertEqual(_result_line("News", {}, "timeout"), "timeout")
-        self.assertEqual(_result_line("CSP", {"quiet": True}, ""), "QUIET")
-        self.assertEqual(_result_line("Location", {}, ""), "QUIET")
-        self.assertEqual(_result_line("Consolidator", {}, ""), "QUIET")
-        _outcome, summary = _trail_outcome([])
-        self.assertEqual(summary, "QUIET")
-        quiet_row = _audit_tr({
-            "time": "10-10 15:00:00",
-            "agent": "CSP",
-            "symbol": "NVDA",
-            "status": "OK",
-            "thinking": "off",
-            "model": "deepseek-flash",
-            "latency": "1.0s",
-            "tokens": "0",
-            "result": "QUIET",
-            "simulated": False,
-        })
-        self.assertIn("tag green", quiet_row)
-        self.assertIn(">QUIET<", _audit_result_html({"result": "Quiet", "status": "ok"}))
-        self.assertIn(">NEWS_WASH<", _audit_result_html({"result": "News wash", "status": "ok"}))
-        self.assertIn(">INVALID_SCHEMA<", _audit_result_html({"result": "invalid schema", "status": "invalid"}))
-        self.assertIn(">CHANNEL_RISING,UPPER_RAIL<", _audit_result_html({"result": "CHANNEL_RISING, UPPER_RAIL", "status": "ok"}))
-        budget = _audit_result_html({"result": "cycle_order=5 prob_source=delta_proxy cycle margin", "status": "dropped"})
-        self.assertIn(">CYCLE MARGIN<", budget)
-        self.assertIn(">ORDER 5<", budget)
-        self.assertNotIn("DELTA", budget)
-        self.assertNotIn("PROB_SOURCE", budget)
-        self.assertIn("tag red", _audit_status_tag("invalid"))
-        self.assertIn("tag red", _audit_status_tag("error"))
-        self.assertIn(">OK<", _audit_status_tag("ok"))
-        tags = _tag_set({"base_tags": _legacy("L")}, {"Location": {"tags": ["LOWER_RAIL"]}, "News": {"news_wash": True}})
-        self.assertEqual(tags, ["LOWER_RAIL", "NEWS_WASH"])
-        self.assertEqual(_position_cap(0), "off")
-        self.assertEqual(_position_cap(12), "12")
-        kept = _staged_step("CSP", {"status": "pending", "detail": "ok", "id": "d1"})
-        self.assertEqual(kept["outcome"], "kept")
-        blocked = _staged_step("CSP", {"status": "blocked", "detail": "cap", "id": "d2"})
-        self.assertEqual(blocked["outcome"], "blocked")
-        dropped = _staged_step("CSP", {"status": "skipped", "detail": "off", "id": None})
-        self.assertEqual(dropped["outcome"], "dropped")
-        outcome, summary = _trail_outcome([kept])
-        self.assertEqual(outcome, "drafted")
-        quiet, _summary = _trail_outcome([{"tactic": "", "outcome": "dropped", "detail": "no drafts"}])
-        self.assertEqual(quiet, "quiet")
-        blocked_leg, blocked_summary = _trail_outcome(
-            [{"tactic": "CC", "outcome": "blocked", "detail": "I1: cc needs 100 covered shares, held 0"}]
-        )
-        self.assertEqual(blocked_leg, "quiet")
-        self.assertIn("I1:", blocked_summary)
-        self.assertIn("CSP kept", summary)
-
-    def test_draft_drops_and_a_kept_buy(self) -> None:
-        settings = standard_payload()
-        flags = TacticFlags(long=False, intent="income")
-        with patch("athena_strategy.agents._load", return_value=("P1", set())), patch(
-            "athena_strategy.agents.write_decision"
-        ):
-            empty = _drafts(None, settings, "ZZTEST", "ZZT", flags, {"Consolidator": {"error": "down"}}, {"tags": "none"})
-            self.assertEqual(empty, [])
-            quiet = _drafts(None, settings, "ZZTEST", "ZZT", flags, {"Consolidator": {"drafts": []}}, {"tags": "none"})
-            self.assertEqual(quiet, [])
-            unknown = _drafts(
-                None,
-                settings,
-                "ZZTEST",
-                "ZZT",
-                flags,
-                {"Consolidator": {"drafts": ["nope", {"tactic": "NOPE"}, {"tactic": "BUY", "limit": 10}]}},
-                {"tags": "none"},
-            )
-            self.assertEqual(unknown, [])
-        self.assertEqual(_propose_one(None, settings, "ZZTEST", "ZZT", "P1", "BUY", None, "buy", {})["outcome"], "dropped")
-        self.assertEqual(
-            _propose_one(None, settings, "ZZTEST", "ZZT", "P1", "OPEN_CSP", Decimal("1"), "csp", {"CSP": {"quiet": True}})[
-                "detail"
-            ],
-            "CSP agent was quiet",
-        )
-        self.assertIn(
-            "missing expiry",
-            _propose_one(None, settings, "ZZTEST", "ZZT", "P1", "OPEN_STRANGLE", Decimal("1"), "st", {"Strangle": {}})[
-                "detail"
-            ],
-        )
-
-    def test_both_keeps_a_long_and_a_strangle(self) -> None:
-        settings = standard_payload()
-        answers = {
-            "Consolidator": {
-                "drafts": [
-                    {"tactic": "BUY", "limit": 10, "reason": "rail"},
-                    {"tactic": "STRANGLE", "limit": 1.2, "reason": "wash"},
-                ]
-            }
-        }
-
-        def propose(*args, **_kwargs):
-            tactic = args[5]
-            return {"tactic": tactic, "outcome": "kept", "detail": "ok", "draft_id": tactic}
-
-        with patch("athena_strategy.agents._load", return_value=("P1", set())), patch(
-            "athena_strategy.agents.write_decision"
-        ), patch("athena_strategy.agents.has_open_draft", return_value=False), patch(
-            "athena_strategy.agents._propose_one", side_effect=propose
-        ), patch("athena_strategy.agents.apply_ticket_block", return_value=None):
-            both = _drafts(
-                None, settings, "ZZTEST", "ZZT", TacticFlags(long=True, intent="both"), answers, {"tags": "none"}
-            )
-            income = _drafts(
-                None, settings, "ZZTEST", "ZZT", TacticFlags(long=True, intent="income"), answers, {"tags": "none"}
-            )
-            accumulate = _drafts(
-                None,
-                settings,
-                "ZZTEST",
-                "ZZT",
-                TacticFlags(long=True, intent="accumulate"),
-                answers,
-                {"tags": "none"},
-            )
-        self.assertEqual(both, ["BUY", "OPEN_STRANGLE"])
-        self.assertEqual(income, ["OPEN_STRANGLE"])
-        self.assertEqual(accumulate, ["BUY", "OPEN_STRANGLE"])
-        purchase = default_agents()["Purchase"].system
-        consolidator = default_agents()["Consolidator"].system
-        self.assertIn("may_buy is on", purchase)
-        self.assertIn("Stay quiet when may_buy is off", purchase)
-        self.assertIn("A short strangle may be drafted", consolidator)
-        self.assertIn("a share purchase may be drafted in the same pass", consolidator)
-
-    def test_signaled_pass_does_not_call_the_model_when_patched(self) -> None:
-        settings = standard_payload().model_copy(update={"watchlist": ["ZZT", "BLOCK"], "blocked_symbols": ["BLOCK"]})
-        with patch("athena_strategy.agents.write_decision") as written, patch(
-            "athena_strategy.agents._run_symbol", side_effect=RuntimeError("boom")
-        ), patch("athena_strategy.agents.eligible", return_value=("full", "")):
-            created = run_legacy_signaled(None, settings, "ZZTEST")
-        self.assertEqual(created, [])
-        self.assertEqual(written.call_count, 2)
-        texts = [
-            '{"tags":[]}',
-            '{"news_wash":false}',
-            '{"quiet":true}',
-            '{"quiet":true}',
-            '{"quiet":true}',
-            '{"quiet":true}',
-            '{"thinking":"","drafts":[]}',
-        ]
-        cursor = {"n": 0}
-
-        def reply(*_args, **_kwargs):
-            text = texts[cursor["n"]]
-            cursor["n"] += 1
-            return {"text": text, "error": "", "latency_ms": 1, "tokens": 0, "request": {}}
-
-        with patch("athena_strategy.agents._context", return_value={"base_tags": "", "tags": "none"}), patch(
-            "athena_strategy.agents.chat", side_effect=reply
-        ) as called, patch("athena_strategy.agents._record"), patch(
-            "athena_strategy.agents._drafts", return_value=["draft_z"]
-        ):
-            ids = _run_symbol(None, settings, "ZZTEST", "ZZT")
-        self.assertEqual(ids, ["draft_z"])
-        self.assertGreaterEqual(called.call_count, 7)
-
-    def test_reply_schema_splits_parse_and_shape(self) -> None:
-        payload, status, stage = parse_response("Location", '{"tags":["LOWER_RAIL"]}')
-        self.assertEqual(status, "ok")
-        self.assertEqual(stage, "")
-        self.assertEqual(payload["tags"], ["LOWER_RAIL"])
-        payload, status, stage = parse_response("Location", '{"tags":["LOWER_RAIL","252_LOW"]}')
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["tags"], ["LOWER_RAIL", "LOW_52W"])
-        payload, status, _stage = parse_response(
-            "Location", '{"tags":["CHANNEL_RISING","UPPER_RAIL","RANGE_HIGH"]}'
-        )
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["tags"], ["CHANNEL_RISING", "UPPER_RAIL", "HIGH_RANGE"])
-        payload, status, _stage = parse_response("Location", '{"tags":["RANGE_LOW"]}')
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["tags"], ["LOW_RANGE"])
-        _payload, status, stage = parse_response("Location", '{"tags":["NOT_A_TAG"]}')
-        self.assertEqual((status, stage), ("invalid", "schema"))
-        _payload, status, stage = parse_response("Location", "not json")
-        self.assertEqual((status, stage), ("invalid", "parse"))
-        _payload, status, stage = parse_response("CSP", '{"quiet": true, "strike": 9}')
-        self.assertEqual((status, stage), ("invalid", "schema"))
-        payload, status, _stage = parse_response("Consolidator", '{"thinking":"","drafts":[]}')
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["drafts"], [])
-        _payload, status, stage = parse_response("News", '{"news_wash":false,"sentiment":2}')
-        self.assertEqual((status, stage), ("invalid", "schema"))
-        payload, status, _stage = parse_response(
-            "Narrator", '{"open":true,"sentence":"ok","strike":null}'
-        )
-        self.assertEqual(status, "ok")
-        self.assertTrue(payload["open"])
-        self.assertEqual(payload.get("counsel"), "")
-        payload, status, _stage = parse_response(
-            "Narrator",
-            '{"open":true,"sentence":"deep reason","counsel":"take assignment","strike":null}',
-        )
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["counsel"], "take assignment")
-        payload, status, _stage = parse_response(
-            "Narrator", '{"open":false,"sentence":"quiet","strike":null}'
-        )
-        self.assertEqual(status, "ok")
-        self.assertFalse(payload["open"])
-        _payload, status, stage = parse_response(
-            "Narrator", '{"sentence":"missing open","strike":null}'
-        )
-        self.assertEqual((status, stage), ("invalid", "schema"))
-        payload, status, _stage = parse_response(
-            "ManageExplainer", '{"sentence":"close now","counsel":"or take shares"}'
-        )
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["counsel"], "or take shares")
-        _payload, status, stage = parse_response("ManageExplainer", '{"counsel":"only"}')
-        self.assertEqual((status, stage), ("invalid", "schema"))
-        payload, status, _stage = parse_response(
-            "AdvisorExplainer", '{"action":"take_profit","confidence":0.7,"reason":"risk high"}'
-        )
-        self.assertEqual(status, "ok")
-        self.assertEqual(payload["action"], "take_profit")
-        self.assertEqual(payload["confidence"], 0.7)
-        _payload, status, stage = parse_response(
-            "AdvisorExplainer", '{"action":"fly","confidence":0.5,"reason":"bad"}'
-        )
-        self.assertEqual((status, stage), ("invalid", "schema"))
-        _payload, status, stage = parse_response(
-            "AdvisorExplainer", '{"action":"trim","confidence":1.5,"reason":"bad"}'
-        )
-        self.assertEqual((status, stage), ("invalid", "schema"))
-
-    def test_context_reads_rails_from_bars(self) -> None:
-        bars = [
-            Bar(
-                day=date.min,
-                open=Decimal("10"),
-                high=Decimal("11"),
-                low=Decimal("9"),
-                close=Decimal("10"),
-                volume=Decimal(0),
-            )
-        ] * 30
-        conn = _Conn(rows=[(Decimal("11"), Decimal("9"), Decimal("10"))])
-        with patch("athena_strategy.simbars.in_replay", return_value=False), patch(
-            "athena_strategy.agents._bars", return_value=bars
-        ), patch("athena_strategy.agents._last_close", return_value=Decimal("10")), patch(
-            "athena_strategy.agents._shares", return_value=0
-        ), patch("athena_strategy.agents._plan", return_value=None), patch(
-            "athena_strategy.agents._load", return_value=("P1", {_legacy("L")})
-        ), patch("athena_strategy.screener.prompt_sides", return_value=("none", "none", None, None, None)), patch(
-            "athena_strategy.agents._classifiers", return_value=""
-        ), patch("athena_strategy.agents.tags_from_iv", return_value=set()), patch(
-            "athena_strategy.agents._reading", return_value=None
-        ), patch("athena_strategy.agents._headlines", return_value="none"
-        ), patch("athena_marketdata.pricing.ib_daily_count", return_value=30):
-            context = _context(conn, standard_payload(), "ZZTEST", "zzt", TacticFlags())
-        self.assertEqual(context["symbol"], "ZZT")
-        self.assertEqual(context["last"], "10")
-        self.assertEqual(context["high_63"], "11")
-        self.assertEqual(context["intent"], "income")
-        self.assertEqual(context["long"], "off")
-        self.assertEqual(context["position_cap"], "off")
-        self.assertEqual(context["contract_cap"], "3")
-        self.assertEqual(context["min_dte"], "7")
-        self.assertEqual(context["cash_reserve"], "30")
-        self.assertEqual(context["range_high_tag"], "HIGH_RANGE")
-        day = datetime(2026, 1, 5)
-        with patch("athena_strategy.simbars.in_replay", return_value=False):
-            rows = _bars(
-                _Conn(rows=[(day, Decimal("2"), Decimal("3"), Decimal("1"), Decimal("2"), Decimal("8"), "ib-daily")]),
-                "ZZT",
-            )
-            self.assertEqual(
-                _last_close(
-                    _Conn(rows=[(day, Decimal("4"), Decimal("4"), Decimal("4"), Decimal("4"), Decimal("1"), "ib-daily")]),
-                    "ZZT",
-                ),
-                Decimal("4"),
-            )
-            self.assertEqual(_shares(_Conn(rows=[(Decimal("2"),)]), "ZZTEST", "ZZT"), Decimal("2"))
-        self.assertEqual(rows[0].high, Decimal("3"))
-        self.assertEqual(rows[0].low, Decimal("1"))
-        self.assertEqual(rows[0].close, Decimal("2"))
-        self.assertEqual(_headlines(_Conn(rows=[]), "ZZT"), "none")
-        self.assertEqual(_headlines(_Conn(rows=[("Headline",)]), "ZZT"), "- Headline")
-        planned = _plan(
-            _Conn(rows=[(date(2026, 11, 20), Decimal("1"), Decimal("2"), Decimal("0.4"), Decimal("0.3"), "NVDA", "CBOE", "100")]),
-            "ZZT",
-        )
-        self.assertEqual(planned["trading_class"], "NVDA")
-
-    def test_news_reply_owns_the_wash_tag(self) -> None:
-        legacy = _legacy("L")
-        kept = _tag_set(
-            {"base_tags": "NEWS_WASH," + legacy},
-            {"News": {"error": "timeout"}},
-        )
-        self.assertIn("NEWS_WASH", kept)
-        self.assertNotIn(legacy, kept)
-        cleared = _tag_set(
-            {"base_tags": "NEWS_WASH," + legacy},
-            {"News": {"news_wash": False, "sentiment": 0, "event_type": "GENERIC"}},
-        )
-        self.assertNotIn("NEWS_WASH", cleared)
-        self.assertNotIn(legacy, cleared)
-
-    def test_pullback_is_only_a_mega_cap_dip(self) -> None:
-        dip = {
-            "base_tags": _legacy("L"),
-            "classifiers": "MAG7,MEGA_CAP",
-            "last": "100",
-            "high_63": "130",
-            "low_63": "90",
-        }
-        rising = {"Location": {"tags": ["CHANNEL_RISING"]}, "News": {"news_wash": False}}
-        self.assertIn("PULLBACK", _tag_set(dip, rising))
-        other = {**dip, "classifiers": "SEMIS"}
-        self.assertNotIn("PULLBACK", _tag_set(other, rising))
-        blank = {**dip, "classifiers": ""}
-        self.assertNotIn("PULLBACK", _tag_set(blank, rising))
-        high = {**dip, "last": "237", "high_63": "243", "low_63": "190"}
-        self.assertNotIn("PULLBACK", _tag_set(high, rising))
-        stale = {**high, "base_tags": "PULLBACK," + _legacy("L")}
-        self.assertNotIn("PULLBACK", _tag_set(stale, rising))
-        self.assertFalse(_pullback(high, ["CHANNEL_RISING"]))
 
 
 class MoneyAndSettingsTest(unittest.TestCase):
@@ -1497,27 +866,12 @@ class MoneyAndSettingsTest(unittest.TestCase):
             update={"ai": base.ai.model_copy(update={"provider": "DEEPSEEK", "deepseek_token": ""})}
         )
         self.assertEqual(deepseek_token(cleared), "")
-        on = request_body("DEEPSEEK", "deepseek-flash", "sys", "user", True)
-        self.assertEqual(on["thinking"], {"type": "enabled"})
-        self.assertEqual(on["reasoning_effort"], "medium")
-        off = request_body("DIRECT", "deepseek-flash", "sys", "user", False)
-        self.assertEqual(off["thinking"], {"type": "disabled"})
-        self.assertEqual(request_body("OPENROUTER", "openai/gpt-6-luna", "sys", "user", True)["reasoning"], {"effort": "medium"})
-        self.assertEqual(request_body("OPENROUTER", "openai/gpt-6-luna", "sys", "user", False)["reasoning"], {"effort": "none"})
-        self.assertEqual(request_body("KIMI", "kimi-k3", "sys", "user", True)["reasoning_effort"], "high")
-        self.assertEqual(request_body("KIMI", "kimi-k2.6", "sys", "user", False)["thinking"], {"type": "disabled"})
-        code_off = request_body("KIMI", "kimi-k2.7-code", "sys", "user", False)
-        self.assertNotIn("thinking", code_off)
-        claude = request_body("CLAUDE", "claude-opus-5-5", "sys", "user", True)
-        self.assertEqual(claude["output_config"], {"effort": "medium"})
-        self.assertNotIn("thinking", claude)
+        # S0c: ai_client.request_body retired; AI request bodies belong to §5.3.
         self.assertTrue(default_agents()["Consolidator"].reasoning)
         self.assertFalse(default_agents()["Location"].reasoning)
         stored = standard_payload()
         stored.agents["Consolidator"] = AgentPrompt(system="Keep this.", execution="Run this.")
         self.assertTrue(resolved_agents(stored)["Consolidator"].reasoning)
-        dsh = request_body("DSH", "deepseek-flash", "sys", "user", True)
-        self.assertNotIn("thinking", dsh)
 
     def test_a_normal_save_cannot_change_privilege(self) -> None:
         current = standard_payload()
@@ -1605,145 +959,6 @@ class PoolAndIvTest(unittest.TestCase):
         with patch("athena_strategy.pool._get", return_value=body):
             hk = lookup_company("700")
         self.assertEqual(hk["name"], "Tencent")
-
-    def test_iv_rank_needs_a_full_window(self) -> None:
-        self.assertIsNone(iv_rank([Decimal("1")], Decimal("1"), 20))
-        samples = [Decimal(index) for index in range(1, 21)]
-        self.assertEqual(iv_rank(samples, Decimal("20"), 20), 100)
-        self.assertIsNone(iv_rank([Decimal("2"), Decimal("2")], Decimal("2"), 2))
-        self.assertIsNone(iv_rank([Decimal(index) for index in range(1, 20)], Decimal("19"), 1))
-        self.assertIsNone(estimated_iv(object(), "T", date.today()))
-
-
-class IndicatorTest(unittest.TestCase):
-    def _bars(self, closes: list[Decimal], volume: Decimal = Decimal(1000)) -> list[Bar]:
-        bars = []
-        for index, close in enumerate(closes):
-            bars.append(
-                Bar(
-                    day=date(2024, 1, 1) + timedelta(days=index),
-                    open=close,
-                    high=close + Decimal(1),
-                    low=close - Decimal(1),
-                    close=close,
-                    volume=volume,
-                )
-            )
-        return bars
-
-    def test_rv_is_unchanged_when_prices_scale(self) -> None:
-        strategy = standard_payload().strategy
-        closes = [Decimal(100) + Decimal(index) * Decimal("3") + Decimal(index % 4) for index in range(40)]
-        left = realized_vol(closes, strategy.rv_window, strategy.trading_days_per_year)
-        right = realized_vol([price * 2 for price in closes], strategy.rv_window, strategy.trading_days_per_year)
-        self.assertEqual(left, right)
-        fallen = []
-        price = Decimal(100)
-        for index in range(40):
-            price = price * (Decimal("82") / Decimal(100) if index == 30 else Decimal("1005") / Decimal(1000))
-            fallen.append(price)
-        other = [item * 2 for item in fallen]
-        self.assertEqual(
-            realized_vol(fallen, strategy.rv_window, strategy.trading_days_per_year),
-            realized_vol(other, strategy.rv_window, strategy.trading_days_per_year),
-        )
-        samples = [Decimal(index) for index in range(1, 21)]
-        base = compute(self._bars(closes), strategy, rv_samples=samples)
-        scaled = compute(self._bars([price * 2 for price in closes]), strategy, rv_samples=samples)
-        self.assertEqual(base.rv20, scaled.rv20)
-        self.assertEqual(base.rv_pctl, scaled.rv_pctl)
-        self.assertEqual(base.tags & {spec.name for spec in TAG_REGISTRY.values() if spec.name.startswith("RV_")}, scaled.tags & {spec.name for spec in TAG_REGISTRY.values() if spec.name.startswith("RV_")})
-
-    def test_june_dip_does_not_need_the_rail_tags(self) -> None:
-        strategy = standard_payload().strategy
-        closes = [Decimal(100) + Decimal(index) for index in range(100)]
-        bars = self._bars(closes)
-        window = bars[-strategy.rail_lookback:]
-        high = max(bar.high for bar in window)
-        low = min(bar.low for bar in window)
-        span = high - low
-        dip = bars[-3]
-        deep = low + span * Decimal(str(strategy.dip_deep_pos)) / Decimal(2)
-        bars[-3] = Bar(dip.day, deep, high - Decimal(1), low + Decimal(1), deep, dip.volume)
-        last = low + span * (Decimal(str(strategy.dip_reclaim_pos)) + Decimal("0.1"))
-        current = bars[-1]
-        bars[-1] = Bar(current.day, last, high, low + Decimal(1), last, current.volume)
-        reading = compute(bars, strategy)
-        self.assertIn(DIP_BOUGHT, reading.tags)
-        self.assertNotIn(PULLBACK, reading.tags)
-        self.assertNotIn(LOWER_RAIL, reading.tags)
-        self.assertGreater(reading.rail_pos, Decimal(str(strategy.dip_reclaim_pos)))
-
-    def test_zero_volume_is_unknown(self) -> None:
-        strategy = standard_payload().strategy
-        closes = [Decimal(100) + Decimal(index) for index in range(40)]
-        reading = compute(self._bars(closes, volume=Decimal(0)), strategy)
-        self.assertIsNone(reading.atr)
-        self.assertIsNone(reading.rv20)
-        self.assertIsNone(reading.volume_x)
-        self.assertNotIn("VOLUME_DRY", reading.tags)
-        self.assertIn("atr=unknown", reading.line())
-        self.assertIn("rv20=unknown", reading.line())
-        self.assertNotIn("iv=", reading.line())
-
-    def test_short_rv_history_has_no_vol_tag(self) -> None:
-        strategy = standard_payload().strategy
-        closes = [Decimal(100) + Decimal(index % 5) for index in range(40)]
-        reading = compute(self._bars(closes), strategy, rv_samples=[Decimal(10)] * 5)
-        self.assertIsNotNone(reading.rv20)
-        self.assertIsNone(reading.rv_pctl)
-        self.assertFalse(any(tag.startswith("RV_") for tag in reading.tags))
-
-    def test_numbers_match_the_stored_payload(self) -> None:
-        strategy = standard_payload().strategy
-        closes = [Decimal(80) + Decimal(index) for index in range(30)]
-        reading = compute(self._bars(closes), strategy)
-        trail = _trail_context(
-            {"tags": "none", "flags": "", "numbers": reading.line(), "indicators": reading.payload()},
-            TacticFlags(),
-            "P1",
-            {},
-        )
-        self.assertEqual(trail["indicators"]["rail_pos"], reading.payload()["rail_pos"])
-        self.assertEqual(trail["indicators"]["trend_slope_pct"], reading.payload()["trend_slope_pct"])
-        self.assertNotIn("iv=", trail["numbers"])
-        filled = fill_prompt("Tags: {{tags}}", {"tags": "DIP_BOUGHT", "numbers": reading.line()})
-        self.assertIn("Numbers: ", filled)
-        self.assertNotIn("iv=", filled)
-
-    def test_indicator_flag_can_turn_the_layer_off(self) -> None:
-        import os
-
-        from athena_strategy.indicators import indicators_enabled
-
-        with patch.dict(os.environ, {"ATHENA_INDICATORS": "off"}):
-            self.assertFalse(indicators_enabled())
-        with patch.dict(os.environ, {"ATHENA_INDICATORS": "on"}):
-            self.assertTrue(indicators_enabled())
-
-    def test_indicator_source_has_no_threshold_literals(self) -> None:
-        import re
-        from pathlib import Path
-
-        root = Path(__file__).resolve().parents[3]
-        text = (root / "packages/strategy-nfr/src/athena_strategy/indicators.py").read_text()
-        code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
-        code = code.replace("rv20", "").replace("RV20", "")
-        self.assertIsNone(re.search(r"0\.35|0\.45|0\.7|252|63|80|20", code))
-
-    def test_legacy_names_are_not_quoted_outside_the_registry(self) -> None:
-        from pathlib import Path
-
-        root = Path(__file__).resolve().parents[3]
-        hits = []
-        for path in list((root / "packages").rglob("*.py")) + list((root / "apps").rglob("*.py")):
-            if "tests" in path.parts or path.name == "tags.py":
-                continue
-            text = path.read_text()
-            if '"HIGH_IV"' in text or "'HIGH_IV'" in text or '"LOW_IV"' in text or "'LOW_IV'" in text:
-                hits.append(str(path))
-        self.assertEqual(hits, [])
-
 
 class SimMathAndRuntimeTest(unittest.TestCase):
     def test_duration_and_month_add(self) -> None:
@@ -1842,160 +1057,8 @@ class PayloadTest(unittest.TestCase):
             SettingsPayload.model_validate({"privilege": "nope", "risk": payload.risk.model_dump()})
 
 
-class ForecastPrepareTest(unittest.TestCase):
-    def test_prediction_defaults_off(self) -> None:
-        payload = standard_payload()
-        self.assertFalse(payload.prediction.enabled)
-        self.assertEqual(payload.prediction.horizons, [1, 3, 5])
-        self.assertEqual(payload.prediction.model, "forecast")
-        self.assertIn(PREDICTION_NAME, default_agents())
-        self.assertIn(PREDICTION_NAME, resolved_agents(payload))
-        with patch.dict(os.environ, {"ATHENA_PREDICTION_TOKEN": "from-env"}):
-            self.assertEqual(prediction_token(payload), "from-env")
-        cleared = payload.model_copy(
-            update={"prediction": payload.prediction.model_copy(update={"api_token": ""})},
-        )
-        self.assertEqual(prediction_token(cleared), "")
-
-    def test_parse_forecast_accepts_canonical_json(self) -> None:
-        from athena_strategy.forecast import parse_forecast, prediction_request_body
-
-        text = (
-            '{"symbol":"NVDA","as_of":"2026-10-14T15:30:00+08:00","model":"forecast",'
-            '"horizons":{"1":{"bid":180.1,"ask":180.4,"stop":176,"take_profit":185,"dir_conf":0.62},'
-            '"3":{"bid":179.5,"ask":180.8,"stop":174,"take_profit":188,"dir_conf":0.55},'
-            '"5":{"bid":178,"ask":181.5,"stop":170,"take_profit":192,"dir_conf":0.51}},'
-            '"risks":[{"code":"earnings_near","note":"within 5d"}]}'
-        )
-        signal = parse_forecast(text, symbol="NVDA", horizons=[1, 3, 5])
-        self.assertIsNotNone(signal)
-        self.assertEqual(signal["horizons"]["1"]["bid"], 180.1)
-        self.assertEqual(signal["risks"][0]["code"], "earnings_near")
-        self.assertIsNone(parse_forecast('{"symbol":"NVDA"}', symbol="NVDA"))
-        self.assertIsNone(parse_forecast(
-            '{"symbol":"NVDA","horizons":{"1":{"bid":2,"ask":1,"stop":1,"take_profit":3,"dir_conf":0.5}},'
-            '"risks":[]}',
-            symbol="NVDA",
-            horizons=[1],
-        ))
-        body = prediction_request_body(
-            model="forecast", system="sys", user="user",
-            max_tokens=512, temperature=0.0, stop=["END"], reasoning=True,
-        )
-        self.assertEqual(body["max_tokens"], 512)
-        self.assertEqual(body["stop"], ["END"])
-        self.assertEqual(body["reasoning_effort"], "medium")
-
-    def test_fetch_forecast_skips_when_disabled(self) -> None:
-        from athena_strategy.forecast import fetch_forecast, prediction_chat
-
-        settings = standard_payload()
-        with patch("athena_strategy.forecast.prediction_chat") as chat:
-            signal, result = fetch_forecast(settings, symbol="NVDA", last="180")
-        self.assertIsNone(signal)
-        self.assertEqual(result["error"], "disabled")
-        chat.assert_not_called()
-        enabled = settings.model_copy(
-            update={"prediction": settings.prediction.model_copy(update={
-                "enabled": True, "api_token": "tok", "base_url": "http://127.0.0.1:9/v1",
-            })},
-        )
-        with patch(
-            "athena_strategy.forecast.prediction_chat",
-            return_value={
-                "text": (
-                    '{"symbol":"NVDA","as_of":"2026-10-14T00:00:00Z","model":"forecast",'
-                    '"horizons":{"1":{"bid":1,"ask":2,"stop":0.5,"take_profit":3,"dir_conf":0.5},'
-                    '"3":{"bid":1,"ask":2,"stop":0.5,"take_profit":3,"dir_conf":0.5},'
-                    '"5":{"bid":1,"ask":2,"stop":0.5,"take_profit":3,"dir_conf":0.5}},"risks":[]}'
-                ),
-                "tokens": 10, "error": "", "request": {}, "latency_ms": 1,
-            },
-        ) as chat:
-            signal, result = fetch_forecast(enabled, symbol="NVDA", last="180", news="none")
-        self.assertIsNotNone(signal)
-        self.assertEqual(signal["symbol"], "NVDA")
-        chat.assert_called_once()
-        self.assertTrue(callable(prediction_chat))
-
-    def test_prediction_page_holds_connection_and_prompts(self) -> None:
-        from athena_orchestrator.console import NAV_GROUPS
-        from athena_orchestrator.pages import _parse_horizons, _prediction_page, _prediction_prompt_card, _settings
-
-        configs = dict(NAV_GROUPS)["Configs"]
-        self.assertIn(("/prediction", "Prediction"), configs)
-        self.assertLess(
-            configs.index(("/orchestration", "Orchestration")),
-            configs.index(("/prediction", "Prediction")),
-        )
-
-        class _Conn:
-            def execute(self, *_args, **_kwargs):
-                return self
-
-            def fetchone(self):
-                return (0,)
-
-        settings = standard_payload()
-        with patch("athena_orchestrator.pages.load_active", return_value=settings):
-            page = _prediction_page(_Conn(), "ZZTEST", {})
-        self.assertIn("<h2>Model Configuration</h2>", page["body"])
-        self.assertIn("Prompt Configuration", page["body"])
-        self.assertIn('aria-label="About Prompt Configuration"', page["body"])
-        self.assertNotIn("Off unless Prediction is enabled", page["body"])
-        self.assertIn("<h2>Prediction logs</h2>", page["body"])
-        self.assertIn("No prediction calls yet.", page["body"])
-        self.assertIn('name="prediction_enabled"', page["body"])
-        self.assertIn('name="prediction_url"', page["body"])
-        self.assertIn('name="prediction_stop"', page["body"])
-        self.assertIn('name="prediction_horizon"', page["body"])
-        self.assertIn('value="1"', page["body"])
-        self.assertIn('value="3"', page["body"])
-        self.assertIn('value="5"', page["body"])
-        self.assertIn('action="/prediction"', page["body"])
-        self.assertIn(f'value="{PREDICTION_NAME}"', page["body"])
-        self.assertIn("Save prompts", page["body"])
-        self.assertEqual(_parse_horizons(["5", "1", "3", "1"]), [1, 3, 5])
-        with self.assertRaises(ValueError):
-            _parse_horizons([])
-        with patch("athena_orchestrator.pages.load_active", return_value=settings), patch(
-            "athena_orchestrator.pages.trading_mode", return_value="paper",
-        ), patch(
-            "athena_orchestrator.pages._book_card", return_value="",
-        ), patch(
-            "athena_orchestrator.pages._sim_card", return_value="",
-        ), patch(
-            "athena_orchestrator.pages._developer_card", return_value="",
-        ), patch(
-            "athena_orchestrator.pages._telegram_block", return_value="",
-        ):
-            settings_page = _settings(_Conn(), "ZZTEST", {})
-        self.assertNotIn('name="prediction_enabled"', settings_page["body"])
-        prompt = resolved_agents(settings)[PREDICTION_NAME]
-        card = _prediction_prompt_card(prompt)
-        self.assertIn('action="/prediction"', card)
-        self.assertIn("Prompt Configuration", card)
-
-
 def _book_row(market, currency: str = "USD") -> dict:
     return {"market": market, "currency": currency}
-
-
-class BudgetSourceTest(unittest.TestCase):
-    def test_the_decision_path_has_no_optimizer(self) -> None:
-        roots = [
-            Path("packages/risk/src"),
-            Path("packages/strategy-nfr/src/athena_strategy/budget.py"),
-            Path("packages/strategy-nfr/src/athena_strategy/wheel.py"),
-            Path("packages/strategy-nfr/src/athena_strategy/drafts.py"),
-        ]
-        banned = ("efficient_frontier", "tangency", "sharpe", "mean_variance", "optimize")
-        for root in roots:
-            files = [root] if root.is_file() else list(root.rglob("*.py"))
-            for path in files:
-                text = path.read_text(encoding="utf-8")
-                for word in banned:
-                    self.assertNotIn(word, text, path.name)
 
 
 class OrdersPageTest(unittest.TestCase):
@@ -2537,17 +1600,15 @@ class ViewAndCycleTest(unittest.TestCase):
         from athena_orchestrator.console import _nav_entries, _view_switch
         from athena_orchestrator.view import bind_view
 
-        with patch("athena_orchestrator.console.trading_mode", return_value="live"):
-            groups = dict(_nav_entries())
+        groups = dict(_nav_entries())
         self.assertEqual(next(iter(groups)), "View")
         self.assertEqual(groups["View"], ())
         self.assertIn(("/accounts", "Accounts"), groups["Configs"])
         self.assertNotIn(("/accounts", "Accounts"), groups["Core logic"])
-        self.assertNotIn(("/simulation", "Simulation"), groups["Configs"])
-        self.assertNotIn(("/simulation", "Simulation"), groups["Core logic"])
-        with patch("athena_orchestrator.console.trading_mode", return_value="paper"):
-            paper = dict(_nav_entries())
-        self.assertIn(("/simulation", "Simulation"), paper["Configs"])
+        # S0c: the strategy-era pages are gone from the menu in every mode.
+        for gone in ("/simulation", "/phase", "/audit", "/orchestration", "/prediction", "/volatility"):
+            self.assertNotIn(gone, [href for href, _label in groups["Configs"]])
+            self.assertNotIn(gone, [href for href, _label in groups["Core logic"]])
         with (
             patch("athena_exec.accounts.active_accounts", return_value=["U1", "U2"]),
             patch("athena_orchestrator.view.active_accounts", return_value=["U1", "U2"]),
@@ -2595,12 +1656,12 @@ class ViewAndCycleTest(unittest.TestCase):
             self.assertEqual(_controls_for(None, "A", "B"), ("B", "B"))
             self.assertEqual(_controls_for(None, "A", "EXTRA"), ("A", "A"))
 
-    def test_a_replay_leaves_the_other_account_on_the_live_session(self) -> None:
-        from datetime import date
+    def test_the_data_cycle_syncs_every_account_without_strategy_calls(self) -> None:
+        """S0c: accounts -> bars -> news -> drafts expiry -> backup (5 steps)."""
         from unittest.mock import MagicMock, patch
 
-        from athena_orchestrator.paper import extra_sync_ids, run_paper_cycle
-        from athena_settings.model import AccountEntry, AccountSwitches, standard_payload
+        from athena_orchestrator.paper import run_paper_cycle
+        from athena_settings.model import standard_payload
         from athena_settings.repository import SettingsVersion
 
         def version() -> SettingsVersion:
@@ -2609,19 +1670,10 @@ class ViewAndCycleTest(unittest.TestCase):
             return SettingsVersion.model_validate(data)
 
         book_a = version()
-        book_a.extra_accounts = [AccountEntry(account_id="B", label="B")]
-        book_a.account_controls = {"B": AccountSwitches(sync=True)}
         book_b = version()
-        self.assertEqual(extra_sync_ids(book_a, "A", {"A", "B"}), [])
-        self.assertEqual(extra_sync_ids(book_a, "A", {"A"}), ["B"])
 
         def load(_conn, account: str):
             return book_a if account == "A" else book_b
-
-        def gate(_conn, account: str):
-            if account == "A":
-                return "live", None
-            return "play", date(2026, 1, 2)
 
         snap = MagicMock()
         snap.name = "athena.json"
@@ -2636,31 +1688,24 @@ class ViewAndCycleTest(unittest.TestCase):
             patch("athena_orchestrator.paper.mark", side_effect=spy),
             patch("athena_orchestrator.paper.seed_standard_if_empty"),
             patch("athena_orchestrator.paper.load_active", side_effect=load),
-            patch("athena_orchestrator.paper.cycle_gate", side_effect=gate),
-            patch("athena_orchestrator.paper.run_session", return_value=[]) as session,
-            patch("athena_orchestrator.paper.prepare_mock_orders"),
+            patch("athena_orchestrator.paper.run_session", return_value=[]),
             patch("athena_orchestrator.paper.write_watchlist_bars", return_value=0),
             patch("athena_orchestrator.paper.ingest_news", return_value=0),
-            patch("athena_orchestrator.paper.record_iv_marks", return_value=0),
             patch("athena_orchestrator.paper.expire_pending", return_value=[]),
-            patch("athena_orchestrator.paper.evaluate_watchlist", return_value=[]),
-            patch("athena_orchestrator.paper.manage_book", return_value=[]),
-            patch("athena_orchestrator.paper.run_signaled", return_value=[]),
-            patch("athena_orchestrator.paper.run_observe"),
-            patch("athena_orchestrator.paper.apply_cycle_budget", side_effect=lambda _c, _s, _a, ids: ids),
-            patch("athena_orchestrator.paper.symbols_for", return_value=["NVDA"]),
             patch("athena_orchestrator.paper.write_snapshot", return_value=snap),
             patch("athena_orchestrator.paper.prune_snapshots", return_value=0),
             patch("athena_orchestrator.paper.sync_snapshot", return_value=None),
         ):
             run_paper_cycle(MagicMock())
-        self.assertEqual(session.call_count, 1)
-        self.assertEqual(session.call_args.args[2], "A")
-        self.assertEqual(session.call_args.kwargs["also_sync"], [])
         self.assertIn((0, "running", "session A"), seen)
-        self.assertNotIn((0, "running", "session B"), seen)
-        self.assertIn((5, "running", "phases A"), seen)
-        self.assertIn((5, "running", "phases B"), seen)
+        self.assertIn((0, "running", "session B"), seen)
+        steps = [(index, status) for index, status, _detail in seen]
+        self.assertIn((1, "running"), steps)
+        self.assertIn((2, "running"), steps)
+        self.assertIn((3, "running"), steps)
+        self.assertIn((4, "running"), steps)
+        self.assertEqual(set(index for index, _ in steps), {0, 1, 2, 3, 4})
+        self.assertTrue(all(index < 5 for index, _status, _detail in seen))
 
 
 class _FakeMarksConn:
@@ -2724,24 +1769,6 @@ class BlockedDraftsTest(unittest.TestCase):
         self.assertIn("status = 'pending'", draft_sql)
         self.assertNotIn("created_at", draft_sql)
         self.assertNotIn("/drafts", badges)
-
-    def test_the_audit_heading_opens_result_types(self) -> None:
-        from athena_orchestrator.pages import _audit, _result_legend
-
-        page = _audit(None, "", {})
-        self.assertIn('data-panel="audit-legend"', page["body"])
-        self.assertIn("Result types", page["body"])
-        self.assertIn('class="audit-table-head"', page["body"])
-        head, table = page["body"].split('id="audit-table"', 1)
-        self.assertIn('data-cmd="refresh-list"', head)
-        self.assertNotIn('data-cmd="refresh-list"', table)
-        self.assertEqual(page["actions"], "")
-        legend = _result_legend()
-        self.assertIn('id="audit-legend"', legend)
-        self.assertIn("CYCLE MARGIN", legend)
-        self.assertIn("ORDER 5", legend)
-        self.assertIn("DELTA PROXY", legend)
-        self.assertIn("short-option margin", legend)
 
     def test_blocked_rows_load_one_page(self) -> None:
         import json
@@ -2909,9 +1936,9 @@ class BlockedDraftsTest(unittest.TestCase):
         self.assertIn("cash_need", html)
         self.assertIn("1200", html)
 
-    def test_risk_block_trail_and_cash_reserve_badge(self) -> None:
+    def test_risk_block_trail_and_cash_reserve_math(self) -> None:
         from athena_orchestrator.console import _CLIENT_JS
-        from athena_orchestrator.pages import _audit_badges, _audit_status_label, _budget_label, _decision_trs
+        from athena_orchestrator.pages import _decision_trs
         from athena_strategy.drafts import cash_comparison_view, cash_reserve_math, format_risk_block_detail, risk_block_steps
 
         steps = risk_block_steps(
@@ -2991,14 +2018,9 @@ class BlockedDraftsTest(unittest.TestCase):
         self.assertIn("EL % of NAV", _CLIENT_JS)
         self.assertIn("Orders today", _CLIENT_JS)
         self.assertIn("Max orders/day", _CLIENT_JS)
-        self.assertEqual(_budget_label("cash is below cash_reserve_pct"), "CASH RESERVE")
-        self.assertEqual(_audit_status_label("blocked"), "BLOCKED")
-        badges = _audit_badges("cash is below cash_reserve_pct", "blocked")
-        self.assertEqual(badges[0]["text"], "CASH RESERVE")
-        self.assertEqual(badges[0]["kind"], "red")
 
     def test_day_orders_block_detail_shows_counts(self) -> None:
-        from athena_orchestrator.pages import _budget_label, _decision_cash_view
+        from athena_orchestrator.pages import _decision_cash_view
         from athena_strategy.drafts import cash_comparison_view, format_risk_block_detail, risk_block_steps
 
         detail = format_risk_block_detail(
@@ -3058,7 +2080,6 @@ class BlockedDraftsTest(unittest.TestCase):
         self.assertEqual(kept["max_orders_per_day"], "8")
         self.assertIn("orders today 10 ≥ max 8/day", kept["detail"])
         self.assertNotIn("orders today 2 ≥ max 8/day", kept["detail"])
-        self.assertEqual(_budget_label("orders exceed max_orders_per_day"), "DAY ORDERS")
         contracts = format_risk_block_detail(
             tactic="BUY", contracts=13, reason="contracts exceed max_contracts_per_symbol",
             max_contracts_per_symbol=12,

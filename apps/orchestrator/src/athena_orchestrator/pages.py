@@ -39,7 +39,6 @@ from athena_settings.model import (
     TriggerLine,
     normalize_provider,
 )
-from athena_settings.prompts import AGENT_ORDER, AGENT_ROLES, PREDICTION_NAME, TRADE_NAME, resolved_agents
 from athena_settings.repository import save_settings
 from athena_settings.resolve import (
     allowlist_ids,
@@ -48,17 +47,14 @@ from athena_settings.resolve import (
     control_flag,
     deepseek_token,
     itick_key,
-    prediction_token,
     scoring_model,
 )
 from athena_strategy.classifiers import CLASSIFIER_BADGE, CLASSIFIER_MEANING, CLASSIFIERS, clean_classifiers
 from athena_strategy.drafts import AmendError, amend_view, apply_amend, decide
-from athena_strategy.iv import PREMIUM_METHOD, iv_rank
 from athena_strategy.tags import tag_color
 from athena_strategy.news import dismiss_event, ingest_url
 from athena_strategy.pool import clean_symbol
 from athena_strategy.types import NEWS_TYPE_BADGE, NEWS_TYPE_MEANING
-from athena_strategy.phases import calendar_offset
 
 # R7 uses this for the two degrade paths (VIX card, sync worker). Kept local
 # rather than imported so pages stays a leaf module.
@@ -190,13 +186,7 @@ PRIVILEGES = {
 def build(conn, path: str, query: dict) -> dict | None:
     account = _account()
     pages = {
-        "/simulation": _simulation,
         "/drafts": _drafts,
-        "/phase": _phase,
-        "/orchestration": _strategy,
-        "/strategy": _strategy,
-        "/volatility": _volatility_page,
-        "/audit": _audit,
         "/news": _news,
         "/universe": _universe,
         "/history": _history,
@@ -209,7 +199,6 @@ def build(conn, path: str, query: dict) -> dict | None:
         "/portfolio-analysis": _iris_page,
         "/accounts": _accounts,
         "/risk": _risk,
-        "/prediction": _prediction_page,
         "/settings": _settings,
         "/skill": _skill,
     }
@@ -227,16 +216,12 @@ def submit(conn, path: str, form: dict, actor: str, allowlist: set[str]) -> dict
         return _post_guard(conn, account, form, actor)
     if path == "/news":
         return _post_news(conn, account, form)
-    if path in {"/orchestration", "/strategy"}:
-        return _post_strategy(conn, account, form, actor)
     if path == "/universe":
         return _post_universe(conn, account, form, actor)
     if path == "/risk":
         return _post_risk(conn, account, form, actor)
     if path == "/settings":
         return _post_settings(conn, account, form, actor)
-    if path == "/prediction":
-        return _post_prediction(conn, account, form, actor)
     if path == "/accounts":
         return _post_accounts(conn, account, form, actor)
     return None
@@ -778,48 +763,6 @@ def _strike_text(value) -> str:
     return text
 
 
-def _phase(conn, account: str, query: dict) -> dict:
-    settings = load_active(conn, account) if account else None
-    symbols = list(settings.watchlist) if settings else []
-    selected = (query.get("symbol") or [""])[0].upper()
-    if selected not in symbols and symbols:
-        selected = symbols[0]
-    offset = _nearest_offset(conn, symbols, settings) if settings else None
-    active = _phase_name(offset, settings.strategy) if settings else ""
-    rail = []
-    for name, title, detail in PHASES:
-        mark = " active" if name == active else ""
-        window = _phase_window(name, settings.strategy) if settings else ""
-        rail.append(
-            f'<div class="phase{mark}"><div class="n">{name}</div><div class="t">{title}</div>'
-            f'<div class="d">{escape(window)}<br>{detail}</div></div>'
-        )
-    series, rank = _iv_series(conn, selected, settings.strategy.ivr_min_samples if settings else 20)
-    rank_text = DASH if rank is None else str(rank)
-    ivr_high = settings.strategy.ivr_high if settings else 80
-    counts = _phase_counts(conn, account)
-    bars = json.dumps([counts.get(name, 0) for name, _, _ in PHASES])
-    table = _phase_table(conn, account, symbols, settings, selected)
-    anchor = "No event is inside the cycle." if offset is None else f"Nearest stored offset {offset:+d} days."
-    body = (
-        f'<div class="card"><h2>Cycle phases</h2>'
-        f'<p class="slot-note">{escape(anchor)}</p><div class="phase-rail">{"".join(rail)}</div></div>'
-        '<div class="grid cols-2 phase-charts">'
-        f'<div class="card"><h2>{escape(selected or "IV")} IV rank</h2>'
-        f'<div class="chart-box chart-h-md"><div class="chart-plot ivr-spark" data-iv="{escape(json.dumps(series), quote=True)}" data-threshold="{ivr_high}"></div></div>'
-        f'<div class="chart-legend"><span><i style="background:#22d3ee"></i>IVR</span>'
-        f'<span><i style="background:#f7931a"></i>threshold {ivr_high}</span>'
-        f'<span>Rank {escape(rank_text)}</span></div></div>'
-        '<div class="card"><h2>Phase counts</h2>'
-        f'<div class="chart-box chart-h-md"><div class="chart-plot" data-bars="{escape(bars, quote=True)}"></div></div>'
-        '<div class="month-row"><span>P1</span><span>P2</span><span>P3</span><span>P4</span><span>P5</span></div></div>'
-        "</div>"
-        '<div class="card fill"><h2>Universe under NFR <a class="more" href="/news">news stream →</a></h2>'
-        f'<div class="scroll-y">{table}</div></div>'
-    )
-    return _html("News Front-Running board", "One strategy. The active phase follows the nearest stored Fed or earnings date.", body, [])
-
-
 def _news(conn, account: str, query: dict, note: str = "") -> dict:
     settings = load_active(conn, account) if account else None
     symbols = list(settings.watchlist) if settings else []
@@ -1080,10 +1023,9 @@ def _kept_float(form: dict, key: str, default: float) -> float:
 
 
 def _book_page(conn, account: str, query: dict) -> dict:
-    """Read-only concentration. It does not choose a trade."""
+    """Read-only concentration. S0c: the position heatmap is data-only."""
     del query
     from athena_risk import panel_enabled
-    from athena_strategy.indicators import compute, load_bars
 
     if not account:
         return _html("Heatmap", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
@@ -1091,12 +1033,8 @@ def _book_page(conn, account: str, query: dict) -> dict:
     from athena_orchestrator.pulse import note_view, watch_symbols
 
     note_view(watch_symbols(conn, account), account)
-    load_bars(conn, settings.strategy.regime_index, settings.strategy.regime_lookback)
     if not panel_enabled():
         return _html("Heatmap", "Charts are off.", '<div class="card"><p>Charts are off.</p></div>', [("info", "panel off")])
-    points, book_point = _book_points(conn, settings, account, compute, load_bars)
-    buckets = _book_buckets(conn, account, settings)
-    assignment = _book_assignment(conn, account, settings)
     intents = {symbol.upper(): flags.intent for symbol, flags in settings.tactic_flags.items()}
     position_rows = _position_rows(conn, account)
     heatmap = _position_heatmap(position_rows, intents)
@@ -1105,18 +1043,15 @@ def _book_page(conn, account: str, query: dict) -> dict:
     live = live_book_script(position_rows, currency, base, rates)
     body = (
         '<div class="book-stack">'
-        '<div class="grid cols-3">'
-        f'<div class="card"><h2>Universe vs book</h2>{_scatter(points, book_point)}</div>'
-        f'<div class="card"><h2>Buckets</h2>{_bucket_chart(buckets, settings.risk.max_bucket_pct_nav)}</div>'
-        f'<div class="card"><h2>Assignment now</h2>{_assignment_chart(assignment, settings.risk)}</div>'
-        "</div>"
-        f'<div class="card"><h2>Positions</h2>{heatmap}</div>'
+        '<div class="card"><h2>Positions</h2>'
+        '<p class="card-lead">Concentration charts retired with the wheel engine (S0c).</p>'
+        f"{heatmap}</div>"
         f"{live}"
         "</div>"
     )
     return _html(
         "Heatmap",
-        "Realized risk and signed premium.",
+        "Read-only book concentration.",
         body,
         [("info", "read only")],
     )
@@ -1207,46 +1142,6 @@ def _post_guard(conn, account: str, form: dict, actor: str) -> dict:
     return _guard_page(conn, account, {}, note="Unknown action.", status=400)
 
 
-def _book_points(conn, settings, account: str, compute, load_bars) -> tuple[list, tuple | None]:
-    rows = conn.execute(
-        """
-        SELECT DISTINCT ON (symbol, expiry, contract_right, strike)
-            symbol, quantity, avg_price, expiry, contract_right, strike, multiplier
-        FROM positions
-        WHERE account_id = %s AND simulated = false AND quantity < 0 AND sec_type = 'OPT'
-        ORDER BY symbol, expiry, contract_right, strike, snapshot_at DESC
-        """,
-        (account,),
-    ).fetchall()
-    today = datetime.now(HKT).date()
-    points = []
-    weighted_x = Decimal(0)
-    weighted_y = Decimal(0)
-    weight = Decimal(0)
-    for symbol, quantity, avg_price, expiry, _right, strike, multiplier in rows:
-        if avg_price is None or strike is None or expiry is None:
-            continue
-        dte = (expiry - today).days
-        if dte <= 0 or Decimal(strike) <= 0:
-            continue
-        bars = load_bars(conn, symbol, settings.strategy.rv_window + 1)
-        rv20 = compute(bars, settings.strategy).rv20
-        if rv20 is None:
-            continue
-        capital = abs(Decimal(quantity)) * Decimal(strike) * Decimal(multiplier or 100)
-        premium = abs(Decimal(quantity)) * Decimal(avg_price) * Decimal(multiplier or 100)
-        yld = premium / capital * Decimal(365) / Decimal(dte) * Decimal(100)
-        names = _symbol_classifiers(conn, account, symbol)
-        points.append((float(rv20), float(yld), float(capital), _bucket_color(names[:1]), symbol))
-        weighted_x += Decimal(rv20) * capital
-        weighted_y += yld * capital
-        weight += capital
-    book_point = None
-    if weight > 0:
-        book_point = (float(weighted_x / weight), float(weighted_y / weight))
-    return points, book_point
-
-
 def _symbol_classifiers(conn, account: str, symbol: str) -> list[str]:
     del account
     row = conn.execute(
@@ -1256,149 +1151,6 @@ def _symbol_classifiers(conn, account: str, symbol: str) -> list[str]:
     if row is None or not row[0]:
         return []
     return [part.strip() for part in str(row[0]).split(",") if part.strip()]
-
-
-def _book_buckets(conn, account: str, settings) -> list[tuple[str, float, str]]:
-    from athena_strategy.budget import _baseline
-
-    book = _baseline(conn, settings, account)
-    nav = book.nav or Decimal(0)
-    found = []
-    for name, amount in sorted(book.buckets.items()):
-        pct = float(amount / nav * 100) if nav > 0 else 0.0
-        count = _bucket_count(conn, account, name)
-        rho = Decimal("0.7")
-        bets = Decimal(count) / (1 + (Decimal(count) - 1) * rho) if count else Decimal(0)
-        found.append((name, pct, f"N_eff {bets:.1f} at ρ 0.7"))
-    return found
-
-
-def _bucket_count(conn, account: str, name: str) -> int:
-    from athena_risk import UNCLASSIFIED_BUCKET
-
-    if name == UNCLASSIFIED_BUCKET:
-        row = conn.execute(
-            """
-            SELECT count(*) FROM symbol_phases sp
-            LEFT JOIN symbol_facts sf ON sf.symbol = sp.symbol
-            WHERE sp.account_id = %s
-              AND (sf.classifiers IS NULL OR sf.classifiers = '')
-            """,
-            (account,),
-        ).fetchone()
-        return int(row[0])
-    rows = conn.execute(
-        """
-        SELECT sf.classifiers FROM symbol_phases sp
-        JOIN symbol_facts sf ON sf.symbol = sp.symbol
-        WHERE sp.account_id = %s AND sf.classifiers <> ''
-        """,
-        (account,),
-    ).fetchall()
-    return sum(1 for (text,) in rows if name in [part.strip() for part in str(text).split(",")])
-
-
-def _book_assignment(conn, account: str, settings) -> dict:
-    from athena_strategy.budget import _baseline
-
-    book = _baseline(conn, settings, account)
-    nav = book.nav or Decimal(0)
-    cash = book.cash if book.cash is not None else Decimal(0)
-    assign = book.assignment
-    return {
-        "assign_pct": float(assign / nav * 100) if nav > 0 else 0.0,
-        "cash_after_pct": float((cash - assign) / nav * 100) if nav > 0 else 0.0,
-    }
-
-
-def _bucket_color(names: list[str]) -> str:
-    palette = {
-        "AI_NARRATIVE": "#6b96f2",
-        "SEMIS": "#22d3ee",
-        "MEGA_CAP": "#a78bfa",
-        "HIGH_BETA": "#f7931a",
-        "DEFENSIVE": "#16c784",
-        "MAG7": "#f472b6",
-    }
-    if not names:
-        return "#8b97a8"
-    return palette.get(names[0], "#8b97a8")
-
-
-def _scatter(points: list, book_point: tuple | None) -> str:
-    width, height, pad = 640, 220, 28
-    xs = [0.0] + [point[0] for point in points]
-    ys = [0.0] + [point[1] for point in points]
-    if book_point:
-        xs.append(book_point[0])
-        ys.append(book_point[1])
-    max_x = max(xs) or 1
-    max_y = max(ys) or 1
-
-    def px(value: float) -> float:
-        return pad + (value / max_x) * (width - 2 * pad)
-
-    def py(value: float) -> float:
-        return height - pad - (value / max_y) * (height - 2 * pad)
-
-    parts = [
-        f'<line x1="{px(0)}" y1="{py(0)}" x2="{px(max_x)}" y2="{py(0)}" stroke="#3a4350"/>',
-        f'<line x1="{px(0)}" y1="{py(0)}" x2="{px(0)}" y2="{py(max_y)}" stroke="#3a4350"/>',
-        f'<text x="{pad}" y="{height - 8}" fill="#8b97a8" font-size="11">RV20</text>',
-        f'<text x="{pad + 6}" y="16" fill="#8b97a8" font-size="11">premium yield</text>',
-    ]
-    if book_point and book_point[0] > 0:
-        y_end = min(max_y, book_point[1] / book_point[0] * max_x)
-        parts.append(
-            f'<line x1="{px(0)}" y1="{py(0)}" x2="{px(max_x)}" y2="{py(y_end)}" stroke="#6b96f2"/>'
-        )
-    for rv, yld, capital, color, label in points:
-        radius = 4 + min(10, capital / 5000)
-        parts.append(
-            f'<circle cx="{px(rv):.1f}" cy="{py(yld):.1f}" r="{radius:.1f}" fill="{color}">'
-            f'<title>{escape(label)}</title></circle>'
-        )
-    if book_point:
-        parts.append(
-            f'<circle cx="{px(book_point[0]):.1f}" cy="{py(book_point[1]):.1f}" r="8" fill="none" stroke="#e7ecf3" stroke-width="2"/>'
-        )
-    return (
-        f'<svg viewBox="0 0 {width} {height}" role="img" style="width:100%;height:auto">'
-        + "".join(parts)
-        + "</svg>"
-    )
-
-
-def _bucket_chart(rows: list[tuple[str, float, str]], cap: int) -> str:
-    if not rows:
-        return '<p class="note">No bucket capital yet.</p>'
-    width, height = 640, max(80, 28 * len(rows) + 16)
-    cap_x = 16 + (min(cap, 100) / 100) * (width - 32)
-    parts = [f'<line x1="{cap_x:.1f}" y1="8" x2="{cap_x:.1f}" y2="{height - 8}" stroke="#f7931a"/>']
-    for index, (name, pct, note) in enumerate(rows):
-        y = 16 + index * 28
-        bar = 16 + (min(pct, 100) / 100) * (width - 32)
-        parts.append(f'<text x="16" y="{y + 12}" fill="#8b97a8" font-size="11">{escape(name)} {pct:.0f}% {escape(note)}</text>')
-        parts.append(f'<rect x="16" y="{y + 16}" width="{max(bar - 16, 0):.1f}" height="6" fill="#6b96f2"/>')
-    return f'<svg viewBox="0 0 {width} {height}" role="img" style="width:100%;height:auto">{"".join(parts)}</svg>'
-
-
-def _assignment_chart(facts: dict, risk) -> str:
-    width, height = 640, 90
-    assign = min(facts["assign_pct"], 100)
-    cash_after = facts["cash_after_pct"]
-    parts = [
-        f'<text x="16" y="24" fill="#8b97a8" font-size="11">assignment {assign:.0f}% / cap {risk.max_assign_pct_nav}%</text>',
-        f'<rect x="16" y="30" width="{16 + assign / 100 * (width - 48):.1f}" height="8" fill="#f7931a"/>',
-        f'<text x="16" y="64" fill="#8b97a8" font-size="11">cash after {cash_after:.0f}% / floor {risk.min_cash_after_assign_pct}%</text>',
-        f'<rect x="16" y="70" width="{16 + max(min(cash_after, 100), 0) / 100 * (width - 48):.1f}" height="8" fill="#16c784"/>',
-    ]
-    return f'<svg viewBox="0 0 {width} {height}" role="img" style="width:100%;height:auto">{"".join(parts)}</svg>'
-
-
-_HEAT_GREY = "#3a4350"
-_HEAT_CAP = 25.0
-_INTENT_LABELS = (("income", "Income"), ("both", "Both"), ("accumulate", "Accumulate"))
 
 
 def _worst_ratio(row: list[float], side: float) -> float:
@@ -1512,6 +1264,11 @@ def _heat_tile(row: dict) -> dict:
         "pnl": None if pnl is None else float(pnl),
         "pct": pct,
     }
+
+
+# S0c: kept with the data-only position heatmap. The bucket labels are pure
+# presentation data, not strategy logic.
+_INTENT_LABELS = (("income", "Income"), ("both", "Both"), ("accumulate", "Accumulate"))
 
 
 def _heat_groups(rows: list[dict], intents: dict[str, str]) -> list[dict]:
@@ -1680,10 +1437,9 @@ def _iris_page(conn, account: str, query: dict) -> dict:
         return _html("Iris", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
     settings = load_active(conn, account)
     rows = _position_rows(conn, account)
-    from athena_strategy.advisor import today_signals
-
+    # S0c: advisor.today_signals retired; the report renders with no signals.
     day = datetime.now(HKT).date()
-    signals = today_signals(conn, account, day)
+    signals: dict = {}
     report = _advisor_report(conn, account, settings, rows, signals, day)
     # R7 (D69): a sibling card, never a third column. Read-only observation.
     from athena_orchestrator.guardian_regime import render_card as _regime_card
@@ -2575,81 +2331,6 @@ def _post_accounts(conn, account: str, form: dict, actor: str) -> dict:
     return _accounts(conn, account, {}, note)
 
 
-def _volatility_card(risk, strategy) -> str:
-    """One card for the volatility gate and the strike band. The RV floor still follows the profile."""
-    method = _field("Method", "The mark written today. This page cannot change it.", _tag("premium_ratio", "blue"))
-    waiting = _field("chain_bs", "Waits for measured chain marks. It cannot be selected.", _tag("chain_bs"))
-    return (
-        '<div class="card risk-span-2" id="volatility-reading"><h2>Volatility reading</h2>'
-        '<div class="form-grid">'
-        f"{method}{waiting}"
-        f"{_limit('Min samples for rank', 'ivr_min_samples', strategy.ivr_min_samples, 'How many samples a rank needs. Fewer than 20 leaves the rank off.', preview=True)}"
-        f"{_limit('RV window', 'rv_window', strategy.rv_window, 'Sessions in the realized-vol window. This is the volatility gate.', preview=True)}"
-        f"{_limit('RV high at pctl', 'rv_high_pctl', strategy.rv_high_pctl, 'RV20 percentile at or above this is RV_HIGH.', preview=True)}"
-        f"{_limit('RV low at pctl', 'rv_low_pctl', strategy.rv_low_pctl, 'RV20 percentile at or below this is RV_LOW.', preview=True)}"
-        f"{_limit('Min RV percentile new short', 'min_rv', risk.min_rv_pctl_new_short, 'This follows the current profile. A new short is blocked when the symbol RV20 percentile is below this. Fewer than 20 samples does not pass.')}"
-        f"{_limit('Chain band %', 'chain_band_pct', strategy.chain_band_pct, 'How wide a strike menu to fetch. This is discovery, not the strike that gets sold. The sold strike follows the delta target.')}"
-        f"{_limit('Strangle delta target', 'strangle_delta_target', strategy.strangle_delta_target, 'Strangle legs prefer this delta. Changing it moves the distance for every symbol.', step='0.01')}"
-        f"{_limit('RV multiple high', 'iv_rv_multiple_hi', strategy.iv_rv_multiple_hi, 'Assumption, not a measurement. Used when realized vol is at or above the high band.', step='0.01')}"
-        f"{_limit('RV multiple mid', 'iv_rv_multiple_mid', strategy.iv_rv_multiple_mid, 'Assumption, not a measurement. Used when realized vol is at or above the mid band and below the high band.', step='0.01')}"
-        f"{_limit('RV multiple low', 'iv_rv_multiple_lo', strategy.iv_rv_multiple_lo, 'Assumption, not a measurement. Used when realized vol is below the mid band.', step='0.01')}"
-        "</div></div>"
-    )
-
-
-def method_switch_note(symbols: int) -> str:
-    """Wording for a future chain_bs switch. The disabled control does not call this."""
-    return "\n".join((
-        "method: premium_ratio → chain_bs",
-        f"symbols: {symbols}",
-        "quiet sessions: 20",
-        "sanity: expected ok",
-    ))
-
-
-def listed_otm_pct(spot: Decimal | None, choices: list[tuple[str, Decimal]]) -> Decimal | None:
-    """Shallowest positive distance in a stored strike list. None when nothing is listed out of the money."""
-    if spot is None or spot <= 0:
-        return None
-    found: list[Decimal] = []
-    for right, strike in choices:
-        if strike <= 0:
-            continue
-        if right == "P" and strike < spot:
-            found.append((spot - strike) / spot * Decimal(100))
-        elif right == "C" and strike > spot:
-            found.append((strike - spot) / spot * Decimal(100))
-    if not found:
-        return None
-    return min(found)
-
-
-def band_gap(listed: Decimal | None, target: Decimal | None) -> Decimal | None:
-    """Listed distance minus the target distance. Positive means the menu is farther out."""
-    if listed is None or target is None:
-        return None
-    return listed - target
-
-
-def vol_tag(tags: set[str]) -> str:
-    from athena_strategy.tags import RV_HIGH, RV_LOW
-
-    if RV_HIGH in tags:
-        return "RV_HIGH"
-    if RV_LOW in tags:
-        return "RV_LOW"
-    return "—"
-
-
-def reading_shift(bars, samples, strategy, field: str, new_value: int) -> tuple[str, str]:
-    """Tags before and after one threshold change. The second call is the saved reading."""
-    from athena_strategy.indicators import compute
-
-    before = vol_tag(compute(bars, strategy, rv_samples=samples).tags)
-    after = vol_tag(compute(bars, strategy.model_copy(update={field: new_value}), rv_samples=samples).tags)
-    return before, after
-
-
 def threshold_preview(field: str, old: int, new: int, before: list[str], after: list[str]) -> str:
     high_before = before.count("RV_HIGH")
     high_after = after.count("RV_HIGH")
@@ -2678,141 +2359,14 @@ def settings_note(profile: str, before, after) -> str:
     return " + ".join(parts) if parts else f"risk {profile}"
 
 
-def _rv_need(strategy) -> int:
-    return max(strategy.rv_window + 1, strategy.volume_avg_sessions + 1, 30)
-
-
 def _preview_thresholds(conn, current, form: dict) -> dict:
-    field = (form.get("preview_field") or [""])[0]
-    if field not in PREVIEW_FIELDS:
-        return {"status": 400, "kind": "json", "body": json.dumps({"ok": False, "text": "That field does not preview."})}
-    try:
-        new_value = int((form.get(field) or [""])[0])
-    except ValueError:
-        return {"status": 400, "kind": "json", "body": json.dumps({"ok": False, "text": "Use a whole number."})}
-    from athena_strategy.indicators import load_bars, rv_samples
-
-    before: list[str] = []
-    after: list[str] = []
-    for symbol in current.watchlist:
-        bars = load_bars(conn, symbol, _rv_need(current.strategy))
-        samples = rv_samples(conn, symbol)
-        left, right = reading_shift(bars, samples, current.strategy, field, new_value)
-        before.append(left)
-        after.append(right)
-    text = threshold_preview(field, getattr(current.strategy, field), new_value, before, after)
-    return {"status": 200, "kind": "json", "body": json.dumps({"ok": True, "text": text})}
-
-
-def _points(value: Decimal | None) -> str:
-    if value is None:
-        return "—"
-    return f"{value.quantize(Decimal('0.01'))}"
-
-
-def _vol_table(conn, settings) -> str:
-    """Read-only evidence. It does not record a new RV mark."""
-    from athena_exec.options import rv_multiple, target_otm_pct
-    from athena_marketdata.pricing import last_tradeable_price
-    from athena_strategy.indicators import compute, load_bars, rv_samples
-    from athena_strategy.iv import PREMIUM_METHOD, RANK_FLOOR, iv_rank, sanity_label
-    from athena_strategy.screener import load_choices
-
-    rows = []
-    floor = max(settings.strategy.ivr_min_samples, RANK_FLOOR)
-    for symbol in settings.watchlist:
-        bars = load_bars(conn, symbol, _rv_need(settings.strategy))
-        samples = rv_samples(conn, symbol)
-        reading = compute(bars, settings.strategy, rv_samples=samples)
-        target = None
-        sigma = None
-        if reading.rv20 is not None and reading.rv20 > 0:
-            target, _clamp = target_otm_pct(reading.rv20, settings, settings.strategy.dte_target)
-            sigma = rv_multiple(reading.rv20, settings) * reading.rv20
-        listed = listed_otm_pct(
-            last_tradeable_price(conn, symbol),
-            [(choice.right, choice.strike) for choice in load_choices(conn, symbol)],
-        )
-        gap = band_gap(listed, target)
-        rank_text = f"pending ({len(samples)}/{floor})" if reading.rv_pctl is None else str(reading.rv_pctl)
-        method, count, proxy, underlying, pairs = _iv_window(conn, symbol)
-        iv_rank_text = "—"
-        if proxy is not None:
-            ranked = iv_rank([item[0] for item in pairs], proxy, settings.strategy.ivr_min_samples)
-            iv_rank_text = f"pending ({count}/{floor})" if ranked is None else str(ranked)
-        verdict = sanity_label(pairs)
-        tone = {"INVERTED?": "red", "pending": "amber", "ok": "green"}.get(verdict, "")
-        rows.append(
-            "<tr>"
-            f"<td>{escape(symbol)}</td>"
-            f"<td>{_points(reading.rv20)}</td>"
-            f"<td>{escape(rank_text)}</td>"
-            f"<td>{escape(vol_tag(reading.tags))}</td>"
-            f"<td>{_points(sigma)}</td>"
-            f"<td>{_points(target)}</td>"
-            f"<td>{_points(listed)}</td>"
-            f"<td>{_points(gap)}</td>"
-            f"<td>{escape(method or PREMIUM_METHOD)}</td>"
-            f"<td>{count}</td>"
-            f"<td>{_points(proxy)}</td>"
-            f"<td>{_points(underlying)}</td>"
-            f"<td>{escape(iv_rank_text)}</td>"
-            f"<td>{_tag(verdict, tone)}</td>"
-            "</tr>"
-        )
-    body = "".join(rows) or '<tr><td colspan="14">No symbol is on the watchlist.</td></tr>'
-    return (
-        '<div class="card" id="vol-evidence"><h2>Volatility</h2>'
-        '<p class="card-lead">A full red sanity column is the known state. The stored premium ratio moves opposite the price. It turns ok when measured chain marks exist.</p>'
-        '<table class="data"><thead>'
-        '<tr><th colspan="8">Volatility</th><th colspan="6">Legacy premium ratio</th></tr>'
-        "<tr><th>Symbol</th><th>rv20</th><th>rv pctl</th><th>tag</th>"
-        f"<th>{_q('sigma ref', 'Assumption, not a measurement. The RV multiple times RV20. Not implied vol.')}</th>"
-        "<th>target otm %</th><th>listed otm %</th>"
-        f"<th>{_q('band gap', 'Listed distance minus the target distance. Positive means the nearest listed strike is farther out than the target.')}</th>"
-        "<th>method</th><th>samples</th><th>iv proxy</th><th>underlying</th><th>rank</th><th>sanity</th>"
-        "</tr></thead>"
-        f"<tbody>{body}</tbody></table></div>"
-    )
-
-
-def _volatility_page(conn, account: str, query: dict, note: str = "") -> dict:
-    """Realized vol, strike distance, and the premium-ratio check. Read only."""
-    del query
-    if not account:
-        return _html("Volatility", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
-    current = load_active(conn, account)
-    note_html = f'<p class="note">{escape(note)}</p>' if note else ""
-    body = f'{note_html}<div class="strategy-scroll">{_vol_table(conn, current)}</div>'
-    return _html(
-        "Volatility",
-        "Realized vol for each watched symbol, the strike distance, and the premium-ratio check.",
-        body,
-        [],
-    )
-
-
-def _iv_window(conn, symbol: str) -> tuple[str, int, Decimal | None, Decimal | None, list[tuple[Decimal, Decimal]]]:
-    from athena_strategy.iv import PREMIUM_METHOD
-
-    rows = conn.execute(
-        """
-        SELECT method, iv_proxy, underlying
-        FROM iv_marks
-        WHERE symbol = %s
-        ORDER BY day
-        """,
-        (symbol.upper(),),
-    ).fetchall()
-    if not rows:
-        return PREMIUM_METHOD, 0, None, None, []
-    method = rows[-1][0] or PREMIUM_METHOD
-    same = [row for row in rows if (row[0] or PREMIUM_METHOD) == method]
-    pairs = [(row[1], row[2]) for row in same if row[2] is not None and row[1] is not None]
-    last = same[-1]
-    proxy = None if last[1] is None else Decimal(last[1])
-    underlying = None if last[2] is None else Decimal(last[2])
-    return method, len(same), proxy, underlying, [(Decimal(proxy), Decimal(underlying)) for proxy, underlying in pairs]
+    """S0c: the volatility threshold preview retired with the wheel engine."""
+    del conn, current, form
+    return {
+        "status": 200,
+        "kind": "json",
+        "body": json.dumps({"ok": False, "text": "Threshold preview was retired with the wheel engine (S0c)."}),
+    }
 
 
 def _book_base(conn, account: str) -> str:
@@ -2895,7 +2449,6 @@ def _risk(conn, account: str, query: dict, note: str = "") -> dict:
         f"{_limit('DTE max', 'dte_max', strategy.dte_max, 'Longest expiry the chain menu will offer.')}"
         f"{_limit('Profit take %', 'profit_take_pct', strategy.profit_take_pct, 'Close a short when this percent of the credit is captured.')}"
         "</div></div>"
-        f"{_volatility_card(risk, strategy)}"
         '<div class="card risk-span-2"><h2>Limits'
         '<span><button class="help-q" type="button" data-cmd="help-q" aria-label="About book currency" '
         f'data-help="{escape(limits_help, quote=True)}">?</button></span></h2>'
@@ -3076,46 +2629,6 @@ def _settings(conn, account: str, query: dict, note: str = "") -> dict:
     )
 
 
-def _prediction_page(conn, account: str, query: dict, note: str = "") -> dict:
-    if not account:
-        return _html("Prediction", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
-    current = load_active(conn, account)
-    pred = current.prediction
-    stop_text = ", ".join(pred.stop)
-    prompts = resolved_agents(current)
-    note_html = f'<p class="note">{escape(note)}</p>' if note else ""
-    body = (
-        f"{note_html}"
-        '<div class="settings-cols three">'
-        '<div class="settings-col">'
-        '<form id="prediction-form" method="post" action="/prediction" class="fill">'
-        '<button type="submit" hidden></button>'
-        '<div class="card fill prediction-card"><h2>Model Configuration</h2><div class="scroll-y">'
-        '<p class="card-lead">OpenAI-protocol short-horizon forecast. Advisory only. Off unless you turn it on.</p>'
-        f"{_switch('Enabled', 'prediction_enabled', pred.enabled, 'When on, the cycle may call the forecast endpoint and store a shadow signal. Never sizes or Approves.')}"
-        f"{_field('API URL', 'OpenAI root ending in /v1. Athena posts to /chat/completions.', f'<input class=\"input\" name=\"prediction_url\" value=\"{escape(pred.base_url)}\">')}"
-        f"{_field('Model', 'Model id sent with each forecast call.', f'<input class=\"input\" name=\"prediction_model\" value=\"{escape(pred.model)}\">')}"
-        f'<div class="settings-field">{_masked_secret("prediction_token", prediction_token(current), "Prediction API token")}</div>'
-        '<button class="btn" type="submit" name="action" value="clear-prediction" data-explicit>Clear token</button>'
-        f"{_limit('Max tokens', 'prediction_max_tokens', pred.max_tokens, 'Completion budget for one forecast reply.')}"
-        f"{_field('Temperature', '0 is deterministic. Keep low for calibrated prices.', f'<input class=\"input\" name=\"prediction_temperature\" value=\"{escape(str(pred.temperature))}\">')}"
-        f"{_limit('Timeout seconds', 'prediction_timeout', pred.timeout_seconds, 'HTTP wait for one forecast call.')}"
-        f"{_field('Stop lines', 'Comma-separated generation stop sequences. Empty means none.', f'<input class=\"input\" name=\"prediction_stop\" value=\"{escape(stop_text)}\" placeholder=\"</json>, END\">')}"
-        f"{_switch('Reasoning', 'prediction_reasoning', pred.reasoning, 'When on, send a medium reasoning / thinking flag if the server supports it.')}"
-        f"{_horizon_chips(pred.horizons)}"
-        "</div></div></form></div>"
-        f'<div class="settings-col">{_prediction_prompt_card(prompts[PREDICTION_NAME])}</div>'
-        f'<div class="settings-col">{_prediction_logs_card()}</div>'
-        "</div>"
-    )
-    return _html(
-        "Prediction",
-        "Connection and prompts for the advisory short-horizon forecast. Off unless Enabled is on.",
-        body,
-        [("info", "ADVISORY")],
-    )
-
-
 def _post_draft(conn, account: str, form: dict, actor: str, allowlist: set[str]) -> dict:
     draft_id = (form.get("draft_id") or [""])[0]
     decision = (form.get("decision") or [""])[0]
@@ -3259,10 +2772,8 @@ def _post_universe(conn, account: str, form: dict, actor: str) -> dict:
     symbol = (form.get("symbol") or [""])[0].strip().upper()
     action = (form.get("action") or [""])[0]
     field = (form.get("field") or [""])[0]
-    if action in {"price", "trade"} and not symbol:
+    if action == "trade" and not symbol:
         return fail("Symbol is required.")
-    if action == "price":
-        return _trade_price(conn, account, current, symbol, form)
     if action == "trade":
         return _trade_send(account, current, actor, symbol, form)
     if action == "seed":
@@ -3846,683 +3357,6 @@ def _post_settings(conn, account: str, form: dict, actor: str) -> dict:
     return _save_live(conn, account, payload, actor, "saved settings")
 
 
-def _post_prediction(conn, account: str, form: dict, actor: str) -> dict:
-    if not account:
-        return _prediction_page(conn, account, {}, "No account is configured.") | {"status": 400}
-    current = load_active(conn, account)
-    payload = SettingsPayload.model_validate(current.model_dump())
-    action = (form.get("action") or [""])[0]
-    if action == "clear-prediction":
-        payload.prediction = payload.prediction.model_copy(update={"api_token": ""})
-        return _save_live(conn, account, payload, actor, "cleared prediction token", page=_prediction_page)
-    if (form.get("agent") or [""])[0] == PREDICTION_NAME:
-        system = (form.get("system") or [""])[0].strip()
-        execution = (form.get("execution") or [""])[0].strip()
-        if not system or not execution:
-            return _prediction_page(conn, account, {}, "Both prompts are required.") | {"status": 400}
-        prompts = resolved_agents(payload)
-        prompts[PREDICTION_NAME] = prompts[PREDICTION_NAME].model_copy(
-            update={"system": system, "execution": execution}
-        )
-        payload.agents = prompts
-        try:
-            save_settings(conn, account, payload, f"console:{actor}", f"strategy {PREDICTION_NAME}")
-        except ValueError as exc:
-            if str(exc) == "no change":
-                return _prediction_page(conn, account, {})
-            return _prediction_page(conn, account, {}, str(exc)) | {"status": 400}
-        return _prediction_page(conn, account, {}, f"Saved {PREDICTION_NAME} prompts.")
-    ranges = {
-        "prediction_max_tokens": (64, 16384),
-        "prediction_timeout": (5, 300),
-    }
-    try:
-        numbers = {key: int((form.get(key) or [""])[0]) for key in ranges}
-    except ValueError:
-        return _prediction_page(conn, account, {}, "Knobs must be whole numbers.") | {"status": 400}
-    for key, (low, high) in ranges.items():
-        if not low <= numbers[key] <= high:
-            return _prediction_page(conn, account, {}, f"{key} must be {low} to {high}.") | {"status": 400}
-    prediction_url = (form.get("prediction_url") or [payload.prediction.base_url])[0].strip()
-    prediction_model = (form.get("prediction_model") or [payload.prediction.model])[0].strip()
-    if prediction_url and not prediction_url.startswith("http"):
-        return _prediction_page(conn, account, {}, "Prediction URL must start with http.") | {"status": 400}
-    if not prediction_model or any(char in prediction_model for char in "\n\r "):
-        return _prediction_page(conn, account, {}, "Prediction model name is required.") | {"status": 400}
-    try:
-        prediction_temperature = float((form.get("prediction_temperature") or [str(payload.prediction.temperature)])[0])
-    except ValueError:
-        return _prediction_page(conn, account, {}, "Prediction temperature must be a number.") | {"status": 400}
-    if not 0 <= prediction_temperature <= 2:
-        return _prediction_page(conn, account, {}, "Prediction temperature must be 0 to 2.") | {"status": 400}
-    stop_raw = (form.get("prediction_stop") or [""])[0]
-    stop_lines = [part.strip() for part in stop_raw.split(",") if part.strip()]
-    try:
-        horizons = _parse_horizons(form.get("prediction_horizon", []))
-    except ValueError as exc:
-        return _prediction_page(conn, account, {}, str(exc)) | {"status": 400}
-    prediction_update = {
-        "enabled": _checked(form, "prediction_enabled"),
-        "base_url": prediction_url or payload.prediction.base_url,
-        "model": prediction_model,
-        "max_tokens": numbers["prediction_max_tokens"],
-        "timeout_seconds": numbers["prediction_timeout"],
-        "temperature": prediction_temperature,
-        "stop": stop_lines,
-        "reasoning": _checked(form, "prediction_reasoning"),
-        "horizons": horizons,
-    }
-    posted_prediction = (form.get("prediction_token") or [""])[0].strip()
-    if posted_prediction and "•" not in posted_prediction:
-        prediction_update["api_token"] = posted_prediction
-    payload.prediction = payload.prediction.model_copy(update=prediction_update)
-    return _save_live(conn, account, payload, actor, "saved prediction", page=_prediction_page)
-
-
-_ORCH_MOBILE_AGENT_ORDER = tuple(name for name in AGENT_ORDER if name != "Consolidator") + (TRADE_NAME,)
-_ORCH_RIGHT_AGENTS = frozenset({"News", "Strangle", "Call", "ManageExplainer", TRADE_NAME})
-
-_CYCLE_HELP = (
-    "They are not one chain. Location and News run together and only emit tags. "
-    "CSP, Strangle, Purchase, and Call each read that same tag set. They do not call one another. "
-    "Call is the exception: it also sees the Purchase proposal, and stays quiet until a share purchase fills. "
-    "The four proposals then join. The consolidator, with thinking on, is the only agent that chooses the drafts. "
-    "Advisor is a side path: held positions and guidance go to Advisor, the signal goes to Manage, and those drafts join Approve. "
-    "Universe flags, risk caps, and Approve still apply."
-)
-
-
-def _chain_svg() -> str:
-    candidate = Path(__file__).resolve().parents[4] / "design" / "14-strategy" / "chain.svg"
-    if candidate.is_file():
-        return candidate.read_text()
-    return ""
-
-
-def _strategy(conn, account: str, query: dict, note: str = "") -> dict:
-    settings = load_active(conn, account) if account else None
-    prompts = resolved_agents(settings) if settings else resolved_agents(SettingsPayload(risk=RiskLimits(
-        profile="standard", max_symbol_pct_nav=20, cash_reserve_pct=30, daily_loss_halt_pct=5,
-        max_contracts_per_symbol=3, min_rv_pctl_new_short=50, min_dte_new=7,
-        max_short_opt_margin_pct=50, earnings_blackout_days=7,
-    )))
-    left_cards: list[str] = []
-    right_cards: list[str] = []
-    side = ""
-    for name in AGENT_ORDER:
-        mobile_order = _ORCH_MOBILE_AGENT_ORDER.index(name) + 1 if name in _ORCH_MOBILE_AGENT_ORDER else 0
-        prompt = prompts[name]
-        open_card = name == "Consolidator"
-        fold = "" if open_card else (
-            '<button class="fold" type="button" data-cmd="fold-agent" aria-expanded="false" '
-            f'aria-label="Expand {escape(name, quote=True)}">'
-            '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
-            '<path d="M2 4.5 L6 8.5 L10 4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
-            "</svg></button>"
-        )
-        card = (
-            f'<form class="card agent{" collapsed" if not open_card else ""}" '
-            f'data-agent-name="{escape(name, quote=True)}" data-agent-order="{mobile_order}" '
-            f'style="--agent-order:{mobile_order}" method="post" action="/orchestration">'
-            f"<h2><span>{escape(name)}</span>{fold}</h2>"
-            '<div class="body">'
-            f'<p class="role">{escape(AGENT_ROLES[name])}</p>'
-            f'<input type="hidden" name="agent" value="{escape(name, quote=True)}">'
-            '<label class="prompt">System prompt'
-            f'<textarea class="prompt" name="system">{escape(prompt.system)}</textarea></label>'
-            '<label class="prompt">Execution prompt'
-            f'<textarea class="prompt" name="execution">{escape(prompt.execution)}</textarea></label>'
-            '<div class="toggle-row"><div>Reasoning</div><div class="toggle-end">'
-            '<input type="hidden" name="reasoning" value="0">'
-            f'<input type="checkbox" name="reasoning" value="1"{" checked" if prompt.reasoning else ""}>'
-            "</div></div>"
-            '<p class="slot-note">When on, the provider uses its medium reasoning setting.</p>'
-            '<button class="btn primary" type="submit">Save prompts</button>'
-            "</div></form>"
-        )
-        if name == "Consolidator":
-            side = card
-        elif name in _ORCH_RIGHT_AGENTS:
-            right_cards.append(card)
-        else:
-            left_cards.append(card)
-    right_cards.append(
-        _trade_prompt_card(
-            prompts[TRADE_NAME],
-            _ORCH_MOBILE_AGENT_ORDER.index(TRADE_NAME) + 1,
-        )
-    )
-    diagram = _chain_svg()
-    picture = f'<div class="flow-diagram">{diagram}</div>' if diagram else ""
-    note_html = f'<p class="note">{escape(note)}</p>' if note else ""
-    body = (
-        f"{note_html}"
-        '<div class="scroll-y strategy-scroll">'
-        '<div class="cycle-split">'
-        '<div class="card flow"><h2><span>How a cycle runs '
-        '<button class="help-q" type="button" data-cmd="help-q" aria-label="How a cycle runs" '
-        f'data-help="{escape(_CYCLE_HELP, quote=True)}">?</button></span></h2>'
-        f"{picture}</div>"
-        f"{side}"
-        "</div>"
-        '<div class="agent-columns">'
-        f'<div class="agent-col" data-agent-column="left">{"".join(left_cards)}</div>'
-        f'<div class="agent-col" data-agent-column="right">{"".join(right_cards)}</div>'
-        "</div>"
-        "</div>"
-    )
-    return _html(
-        "Orchestration",
-        "The orchestration blueprint. Edit the system prompt and the execution prompt for each agent. Income or Accumulate, and Long, are set per symbol on Universe.",
-        body,
-        [("info", f"{len(AGENT_ORDER) + 1} AGENTS")],
-    )
-
-
-def _trade_prompt_card(prompt, order: int = 10) -> str:
-    note = "Used only by Auto Set Price on Universe. The cycle does not call this prompt."
-    return (
-        f'<form class="card agent" data-agent-name="{escape(TRADE_NAME, quote=True)}" '
-        f'data-agent-order="{order}" style="--agent-order:{order}" '
-        f'method="post" action="/orchestration">'
-        f"<h2><span>{escape(TRADE_NAME)}</span></h2>"
-        '<div class="body">'
-        f'<p class="role">{escape(note)}</p>'
-        f'<input type="hidden" name="agent" value="{escape(TRADE_NAME, quote=True)}">'
-        '<label class="prompt">System prompt'
-        f'<textarea class="prompt" name="system">{escape(prompt.system)}</textarea></label>'
-        '<label class="prompt">Execution prompt'
-        f'<textarea class="prompt" name="execution">{escape(prompt.execution)}</textarea></label>'
-        '<div class="toggle-row"><div>Reasoning</div><div class="toggle-end">'
-        '<input type="hidden" name="reasoning" value="0">'
-        f'<input type="checkbox" name="reasoning" value="1"{" checked" if prompt.reasoning else ""}>'
-        "</div></div>"
-        '<p class="slot-note">When on, the provider uses its medium reasoning setting.</p>'
-        '<button class="btn primary" type="submit">Save prompts</button>'
-        "</div></form>"
-    )
-
-
-def _prediction_prompt_card(prompt) -> str:
-    return (
-        '<form class="card agent fill" method="post" action="/prediction">'
-        "<h2><span>Prompt Configuration"
-        + _q_btn(
-            "Prompt Configuration",
-            "Advisory forecast templates. Used only when Enabled is on in Model Configuration. Never sizes or Approves.",
-        )
-        + "</span></h2>"
-        '<div class="body">'
-        f'<input type="hidden" name="agent" value="{escape(PREDICTION_NAME, quote=True)}">'
-        '<label class="prompt">System prompt'
-        f'<textarea class="prompt" name="system">{escape(prompt.system)}</textarea></label>'
-        '<label class="prompt">Execution prompt'
-        f'<textarea class="prompt" name="execution">{escape(prompt.execution)}</textarea></label>'
-        '<button class="btn primary" type="submit">Save prompts</button>'
-        "</div></form>"
-    )
-
-
-def _prediction_logs_card() -> str:
-    return (
-        '<div class="card fill"><h2>Prediction logs</h2><div class="scroll-y">'
-        '<ul class="pred-log-list" id="prediction-logs"></ul>'
-        '<p class="pred-log-empty">No prediction calls yet.</p>'
-        "</div></div>"
-    )
-
-
-def _horizon_chips(horizons: list[int]) -> str:
-    values = sorted({int(item) for item in (horizons or [1, 3, 5]) if int(item) >= 1})
-    if not values:
-        values = [1, 3, 5]
-    picks = []
-    for value in values:
-        text = str(value)
-        picks.append(
-            f'<span class="sim-pick"><b>{escape(text)}</b>'
-            f'<button class="sim-x" type="button" aria-label="Remove {escape(text, quote=True)}">'
-            '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
-            "</button>"
-            f'<input type="hidden" name="prediction_horizon" value="{escape(text, quote=True)}"></span>'
-        )
-    empty = "" if picks else '<p class="sim-empty">Add at least one horizon.</p>'
-    return (
-        '<div class="settings-field"><label>'
-        + _q("Horizons", "Session horizons for each forecast call. Add a number from 1 to 60. Remove with ×.")
-        + "</label>"
-        f'<div class="sim-picks" id="horizon-picks">{"".join(picks)}{empty}</div>'
-        '<div class="horizon-add">'
-        '<input class="input" id="horizon-add" type="number" min="1" max="60" step="1" '
-        'placeholder="Add sessions" autocomplete="off">'
-        '<button class="btn" type="button" id="horizon-add-btn">Add</button>'
-        "</div></div>"
-    )
-
-
-def _parse_horizons(raw) -> list[int]:
-    if not isinstance(raw, list):
-        raw = [raw] if raw else []
-    found: list[int] = []
-    for item in raw:
-        text = str(item or "").strip()
-        if not text:
-            continue
-        try:
-            value = int(text)
-        except ValueError as exc:
-            raise ValueError("Horizons must be whole numbers.") from exc
-        if not 1 <= value <= 60:
-            raise ValueError("Each horizon must be 1 to 60.")
-        if value not in found:
-            found.append(value)
-    if not found:
-        raise ValueError("Add at least one horizon.")
-    return sorted(found)
-
-
-def _post_strategy(conn, account: str, form: dict, actor: str) -> dict:
-    if not account:
-        return _strategy(conn, account, {}, "No account is configured.") | {"status": 400}
-    name = (form.get("agent") or [""])[0]
-    if name == PREDICTION_NAME:
-        return _post_prediction(conn, account, form, actor)
-    if name not in AGENT_ORDER and name != TRADE_NAME:
-        return _strategy(conn, account, {}, "Unknown agent.") | {"status": 400}
-    system = (form.get("system") or [""])[0].strip()
-    execution = (form.get("execution") or [""])[0].strip()
-    if not system or not execution:
-        return _strategy(conn, account, {}, "Both prompts are required.") | {"status": 400}
-    current = load_active(conn, account)
-    payload = SettingsPayload.model_validate(current.model_dump())
-    prompts = resolved_agents(payload)
-    prompts[name] = prompts[name].model_copy(
-        update={"system": system, "execution": execution, "reasoning": _checked(form, "reasoning")}
-    )
-    payload.agents = prompts
-    try:
-        save_settings(conn, account, payload, f"console:{actor}", f"strategy {name}")
-    except ValueError as exc:
-        if str(exc) == "no change":
-            return _strategy(conn, account, {})
-        return _strategy(conn, account, {}, str(exc)) | {"status": 400}
-    return _strategy(conn, account, {}, f"Saved {name} prompts.")
-
-
-def _audit(conn, account: str, query: dict) -> dict:
-    offset = _offset(query)
-    rows, more, nxt = _audit_page(conn, account, offset)
-    rendered = "".join(_audit_tr(row) for row in rows)
-    if not rendered and offset == 0:
-        rendered = '<tr><td colspan="9">No audit rows yet.</td></tr>'
-    if _wants_rows(query):
-        return _fragment(rendered, more, nxt)
-    calls, decisions, failed = _audit_counts(conn, account)
-    filters = ['<button class="on" type="button" data-agent="all">All</button>']
-    filters.append('<button type="button" data-agent="Decision">Decision</button>')
-    filters.append('<button type="button" data-agent="Universe">Universe</button>')
-    for name in AGENT_ORDER:
-        filters.append(f'<button type="button" data-agent="{escape(name, quote=True)}">{escape(name)}</button>')
-    chips = [("info", f"{calls} CALLS")]
-    if decisions:
-        chips.append(("", f"{decisions} DECISIONS"))
-    if failed:
-        chips.append(("warn", f"{failed} FAILED"))
-    table = (
-        '<table class="data" id="audit-table"><thead><tr>'
-        "<th>Time</th><th>Agent</th><th>Symbol</th><th>Status</th><th>Thinking</th>"
-        "<th>Model</th><th>Latency</th><th>Tokens</th><th>Result</th>"
-        f"</tr></thead><tbody>{rendered}</tbody></table>"
-    )
-    body = (
-        '<div class="card fill"><h2><span>Calls and decisions '
-        '<button class="help-q" type="button" data-cmd="view-book" data-panel="audit-legend" '
-        'data-title="Result types" aria-label="Result types">?</button></span></h2>'
-        f"{_result_legend()}"
-        '<div class="audit-table-head">'
-        '<div class="filters" id="audit-filters">'
-        '<input class="input" id="audit-keyword" type="search" placeholder="Keyword" autocomplete="off" spellcheck="false">'
-        f'{"".join(filters)}</div>'
-        f"{_REFRESH}</div>"
-        f"{_feed('/audit', nxt, more, table)}</div>"
-    )
-    return _html(
-        "Decisions",
-        "Model calls and the decision trail for this account. Open a row for the reply or the reasons. This page does not approve orders.",
-        body,
-        chips,
-    )
-
-
-def _audit_tr(row: dict) -> str:
-    blob = escape(json.dumps(row), quote=True)
-    model = escape(row["model"]) if row.get("model") else DASH
-    return (
-        f'<tr class="hit" data-cmd="audit-row" data-json="{blob}">'
-        f'<td class="mono">{escape(row["time"])}</td>'
-        f'<td>{_audit_agent_tag(row["agent"])}</td>'
-        f'<td><b>{escape(row["symbol"])}</b>'
-        + (' <span class="tag amber">SIM</span>' if row.get("simulated") else "")
-        + "</td>"
-        f'<td>{_audit_status_tag(row["status"])}</td>'
-        f'<td>{_audit_thinking_tag(row.get("thinking") or "", row.get("thinking_text") or "")}</td>'
-        f'<td class="mono">{model}</td>'
-        f'<td class="mono">{escape(row["latency"])}</td>'
-        f'<td class="mono">{escape(row["tokens"])}</td>'
-        f'<td>{_audit_result_html(row)}</td>'
-        "</tr>"
-    )
-
-
-def _audit_shown(text: str) -> str:
-    """Every result badge is capitals, with underscores where the stored line has spaces."""
-    raw = (text or "").strip()
-    if not raw:
-        return ""
-    return raw.upper().replace(" ", "_").replace(",_", ",")
-
-
-_AUDIT_AGENTS = {
-    "Location": "blue",
-    "News": "teal",
-    "CSP": "green",
-    "Call": "amber",
-    "Purchase": "violet",
-    "Strangle": "red",
-    "Consolidator": "blue",
-    "Universe": "teal",
-    "Decision": "amber",
-    "Risk": "red",
-}
-_AUDIT_STATUS = {
-    "ok": ("OK", "green"),
-    "error": ("ERROR", "red"),
-    "quiet": ("QUIET", ""),
-    "drafted": ("DRAFTED", "green"),
-    "dropped": ("DROPPED", "red"),
-    "invalid": ("INVALID", "red"),
-    "blocked": ("BLOCKED", "amber"),
-}
-
-
-def _audit_agent_tag(agent: str) -> str:
-    return _tag(agent, _AUDIT_AGENTS.get(agent, ""))
-
-
-def _audit_status_label(status: str) -> str:
-    label, _kind = _AUDIT_STATUS.get((status or "").lower(), ((status or "").upper(), ""))
-    return label
-
-
-def _audit_status_tag(status: str) -> str:
-    label, kind = _AUDIT_STATUS.get((status or "").lower(), ((status or "").upper(), ""))
-    return _tag(label, kind)
-
-
-def _audit_thinking_tag(thinking: str, note: str) -> str:
-    if thinking == "on" or note:
-        return _tag("ON", "violet")
-    if thinking == "off":
-        return _tag("OFF")
-    return DASH
-
-
-_BUDGET_LINE = re.compile(
-    r"^cycle_order=(?P<order>\d+)\s+prob_source=\S+(?:\s+(?P<reason>.*))?$",
-    re.I,
-)
-_BUDGET_SHOWN = re.compile(
-    r"^CYCLE_ORDER=(?P<order>\d+)_PROB_SOURCE=[A-Z0-9]+_(?P<reason>.+)$",
-)
-_BUDGET_LABEL = {
-    "kept": "KEPT",
-    "cycle margin": "CYCLE MARGIN",
-    "cycle symbol cap": "SYMBOL CAP",
-    "cycle cash reserve": "CASH RESERVE",
-    "cycle orders": "DAY ORDERS",
-    "cycle assignment cap": "ASSIGN CAP",
-    "assignment would breach min cash": "MIN CASH",
-    "missing mark": "NO MARK",
-    "cash is below cash_reserve_pct": "CASH RESERVE",
-    "i2: ticket breaches cash_reserve_pct": "CASH RESERVE",
-    "orders exceed max orders per day": "DAY ORDERS",
-    "i2: ticket breaches max orders per day": "DAY ORDERS",
-}
-
-
-def _budget_label(reason: str) -> str:
-    text = " ".join((reason or "").replace("_", " ").split())
-    key = text.lower()
-    if key in _BUDGET_LABEL:
-        return _BUDGET_LABEL[key]
-    if "cash_reserve" in key.replace(" ", "_") or "cash reserve" in key:
-        return "CASH RESERVE"
-    bucket = re.match(r"cycle bucket \S+ at (\d+)%", key)
-    if bucket:
-        return f"BUCKET {bucket.group(1)}%"
-    if key.startswith("missing fx"):
-        return "NO FX"
-    if key.startswith("cycle "):
-        return key[6:].upper()
-    return key.upper()
-
-
-def _audit_badges(result: str, status: str) -> list[dict]:
-    """One badge, or the budget reason plus its place in the walk."""
-    raw = (result or "").strip()
-    match = _BUDGET_LINE.match(raw) or _BUDGET_SHOWN.match(raw)
-    if match:
-        reason = (match.group("reason") or "kept").strip()
-        state = (status or "").lower()
-        kind = "green" if reason.replace("_", " ").lower() == "kept" or state in {"ok", "drafted"} else "red"
-        if state in {"error", "dropped", "invalid", "blocked"}:
-            kind = "red"
-        return [
-            {"text": _budget_label(reason), "kind": kind},
-            {"text": f"ORDER {match.group('order')}", "kind": ""},
-        ]
-    state = (status or "").lower()
-    if state == "blocked" or raw.lower() in _BUDGET_LABEL or "cash_reserve" in raw.lower().replace(" ", "_"):
-        label = _budget_label(raw) if raw else "BLOCKED"
-        return [{"text": label, "kind": "red" if state in {"blocked", "dropped", "invalid", "error"} else "amber"}]
-    shown = _audit_shown(raw)
-    if not shown:
-        return []
-    return [{"text": shown, "kind": _audit_result_kind(shown, status)}]
-
-
-def _audit_result_kind(shown: str, status: str) -> str:
-    state = (status or "").lower()
-    key = shown.strip().lower()
-    if key == "quiet":
-        return ""
-    if state in {"error", "dropped", "invalid", "blocked"}:
-        return "red"
-    if "wash" in key:
-        return "amber"
-    if state in {"ok", "drafted"}:
-        return "green"
-    return "blue"
-
-
-def _audit_result_html(row: dict) -> str:
-    badges = row.get("badges")
-    if not badges:
-        badges = _audit_badges(row.get("result") or "", row.get("status") or "")
-    tags = "".join(_tag(item["text"], item.get("kind") or "") for item in badges if item.get("text"))
-    return f'<span class="badges">{tags}</span>' if tags else ""
-
-
-def _result_legend() -> str:
-    """Slide-in glossary for the audit Result and Status columns."""
-    status = [
-        ("OK", "The model reply was readable."),
-        ("QUIET", "Nothing was proposed."),
-        ("ERROR", "The call failed. Result names the error."),
-        ("INVALID", "The reply did not match the expected JSON."),
-        ("DRAFTED", "A draft is waiting for Approve."),
-        ("DROPPED", "The ticket was not kept. Result names why."),
-        ("BLOCKED", "Risk refused the draft. Result names the cap."),
-        ("OBSERVED", "Tags were stored. This pass did not write a ticket."),
-        ("NO_DATA", "Bars or another input was missing, so the symbol was skipped."),
-    ]
-    result = [
-        ("QUIET", "The agent had no tag and no proposal."),
-        ("NEWS_WASH", "News sentiment is under the wash line."),
-        ("LOWER_RAIL", "A chart tag from Location. Several tags can share one badge."),
-        ("170 LIMIT 2", "A tactic proposal: strike and limit, a share price, or both strangle strikes."),
-        ("INVALID_SCHEMA", "The reply failed the schema check."),
-        ("CYCLE MARGIN", "This ticket would push short-option margin over the cycle cap."),
-        ("SYMBOL CAP", "This ticket would push the symbol over its share of NAV."),
-        ("CASH RESERVE", "Cash would fall through the reserve."),
-        ("DAY ORDERS", "The day's order count would be passed."),
-        ("ASSIGN CAP", "Assignment exposure would pass its cap."),
-        ("MIN CASH", "After assignment, cash would sit under the floor."),
-        ("BUCKET 40%", "A classifier bucket would pass its cap. The percent is on the badge."),
-        ("NO MARK", "A price was missing, so the size could not be checked."),
-        ("NO FX", "A currency rate was missing."),
-        ("KEPT", "The cycle walk left this draft pending."),
-        ("ORDER 5", "Place in the walk. 1 is checked first. A later number was dropped after earlier tickets used the room."),
-        ("DELTA PROXY", "How the walk estimates a short put. Stored on the decision, and left off the badge."),
-        ("HALTED", "The account is halted."),
-        ("NO_BARS", "Not enough daily bars."),
-        ("SYMBOL_BLOCKED", "The symbol is on the blocked list."),
-        ("NO_CHAIN", "No option chain is stored, so only tags can run."),
-        ("OPTIONS_OFF", "CSP, covered call, and strangle are off for this symbol."),
-        ("OUTSIDE_DRAFT_SLOT", "Location and News ran. The draft slot was closed."),
-        ("OPENING_ALREADY_TODAY", "An opening draft for this symbol is already stored today."),
-        ("MANAGE_PENDING", "A roll or close is already waiting, so no new opening is written."),
-        ("NARRATOR_OVERRULED", "The narrator replaced the code ticket."),
-        ("NAKED_CALL", "The book would be a naked call, so the opening was dropped."),
-        ("MULTI_CONFLICT", "The position does not match one wheel state."),
-    ]
-
-    def table(pairs: list[tuple[str, str]]) -> str:
-        body = "".join(
-            f"<tr><td>{_tag(name)}</td><td>{escape(meaning)}</td></tr>"
-            for name, meaning in pairs
-        )
-        return (
-            '<table class="data"><thead><tr><th>Badge</th><th>Meaning</th></tr></thead>'
-            f"<tbody>{body}</tbody></table>"
-        )
-
-    return (
-        '<template id="audit-legend">'
-        '<p class="card-lead">Status is what happened. Result is the short reason on that row. '
-        "A budget row uses two badges: the reason, then its place in the walk.</p>"
-        "<h2>Status</h2>"
-        f"{table(status)}"
-        "<h2>Result</h2>"
-        f"{table(result)}"
-        "</template>"
-    )
-
-
-def _audit_counts(conn, account: str) -> tuple[int, int, int]:
-    if not account:
-        return 0, 0, 0
-    calls = conn.execute("SELECT count(*) FROM ai_calls WHERE account_id = %s", (account,)).fetchone()[0]
-    decisions = conn.execute(
-        "SELECT count(*) FROM decision_trails WHERE account_id = %s", (account,)
-    ).fetchone()[0]
-    failed = conn.execute(
-        "SELECT count(*) FROM ai_calls WHERE account_id = %s AND status <> 'ok'", (account,)
-    ).fetchone()[0]
-    return int(calls), int(decisions), int(failed)
-
-
-def _audit_page(conn, account: str, offset: int) -> tuple[list[dict], bool, int]:
-    if not account:
-        return [], False, 0
-    need = offset + _PAGE + 1
-    rows = _audit_rows(conn, account, need)
-    chunk, more, nxt = _window(rows, offset)
-    return chunk, more, nxt
-
-
-def _audit_rows(conn, account: str, limit: int) -> list[dict]:
-    if not account or limit <= 0:
-        return []
-    rows = []
-    stored = conn.execute(
-        """
-        SELECT called_at, agent, symbol, model, provider, thinking,
-               latency_ms, tokens, status, result, response, request, simulated
-        FROM ai_calls
-        WHERE account_id = %s
-        ORDER BY called_at DESC
-        LIMIT %s
-        """,
-        (account, limit),
-    ).fetchall()
-    for called, agent, symbol, model, provider, thinking, latency_ms, tokens, status, result, response, request, simulated in stored:
-        when = called.astimezone(HKT) if called.tzinfo else called
-        payload = response if isinstance(response, dict) else {}
-        badges = _audit_badges(result, status)
-        rows.append({
-            "_at": when,
-            "kind": "model",
-            "time": when.strftime("%m-%d %H:%M:%S"),
-            "agent": agent,
-            "symbol": symbol,
-            "model": model,
-            "provider": provider,
-            "thinking": thinking,
-            "latency": f"{(latency_ms or 0) / 1000:.1f}s",
-            "tokens": f"{tokens or 0:,}",
-            "status": _audit_status_label(status),
-            "badges": badges,
-            "result": " ".join(item["text"] for item in badges),
-            "json": payload,
-            "prompt": request if isinstance(request, dict) else {},
-            "simulated": bool(simulated),
-        })
-    decisions = conn.execute(
-        """
-        SELECT logged_at, symbol, source, outcome, summary, steps, simulated
-        FROM decision_trails
-        WHERE account_id = %s
-        ORDER BY logged_at DESC
-        LIMIT %s
-        """,
-        (account, limit),
-    ).fetchall()
-    for logged, symbol, source, outcome, summary, steps, simulated in decisions:
-        when = logged.astimezone(HKT) if logged.tzinfo else logged
-        payload = steps if isinstance(steps, dict) else {}
-        items = payload.get("items") if isinstance(payload.get("items"), list) else []
-        badges = _audit_badges(summary, outcome)
-        agent = "Risk" if (source or "").lower() == "risk" else "Decision"
-        rows.append({
-            "_at": when,
-            "kind": "decision",
-            "time": when.strftime("%m-%d %H:%M:%S"),
-            "agent": agent,
-            "symbol": symbol,
-            "source": source,
-            "model": "",
-            "thinking": "on" if (payload.get("thinking") or "") else "",
-            "latency": "—",
-            "tokens": "—",
-            "status": _audit_status_label(outcome),
-            "result": " ".join(item["text"] for item in badges),
-            "badges": badges,
-            "phase": payload.get("phase") or "",
-            "intent": payload.get("intent") or "",
-            "long": payload.get("long") or "",
-            "flags": payload.get("flags") or "",
-            "tags": payload.get("tags") or "",
-            "thinking_text": payload.get("thinking") or "",
-            "steps": items,
-            "simulated": bool(simulated),
-        })
-    rows.sort(key=lambda item: item["_at"], reverse=True)
-    for item in rows:
-        item.pop("_at", None)
-    return rows
-
-
 def _market_select(symbol: str, market: str) -> str:
     from athena_exec.slots import symbol_market
 
@@ -4639,120 +3473,24 @@ def _live_link(conn, draft_id: str) -> str:
 
 
 def _nearest_offset(conn, symbols: list[str], settings: SettingsPayload) -> int | None:
+    """S0c: phases.calendar_offset retired; same pure query, local to the page."""
     today = datetime.now(HKT).date()
     found = []
     for symbol in symbols:
-        offset = calendar_offset(conn, symbol, today, settings)
-        if offset is not None:
-            found.append(offset)
+        rows = conn.execute(
+            """
+            SELECT event_date FROM calendar_marks
+            WHERE (kind = 'EARNINGS' AND symbol = %s) OR (kind = 'FED' AND symbol = '')
+            """,
+            (symbol,),
+        ).fetchall()
+        for (event_day,) in rows:
+            offset = (today - event_day).days
+            if settings.strategy.p1_from <= offset <= settings.strategy.p5_to:
+                found.append(offset)
     if not found:
         return None
     return min(found, key=lambda days: (abs(days), days))
-
-
-def _phase_name(offset: int | None, strategy) -> str:
-    if offset is None:
-        return ""
-    if offset == 0:
-        return "P3"
-    if strategy.p2_from <= offset <= strategy.p2_to:
-        return "P2"
-    if strategy.p1_from <= offset <= strategy.p1_to:
-        return "P1"
-    if strategy.p4_from <= offset <= strategy.p4_to:
-        return "P4"
-    if strategy.p5_from <= offset <= strategy.p5_to:
-        return "P5"
-    return ""
-
-
-def _phase_window(name: str, strategy) -> str:
-    windows = {
-        "P1": (strategy.p1_from, strategy.p1_to),
-        "P2": (strategy.p2_from, strategy.p2_to),
-        "P3": (0, 0),
-        "P4": (strategy.p4_from, strategy.p4_to),
-        "P5": (strategy.p5_from, strategy.p5_to),
-    }
-    start, end = windows[name]
-    if start == end:
-        return "T day"
-    return f"T{start:+d}…T{end:+d}"
-
-
-def _iv_series(conn, symbol: str, minimum: int) -> tuple[list[float], int | None]:
-    if not symbol:
-        return [], None
-    rows = conn.execute(
-        """
-        SELECT iv_proxy FROM iv_marks
-        WHERE symbol = %s AND method = %s
-        ORDER BY day DESC LIMIT 26
-        """,
-        (symbol, PREMIUM_METHOD),
-    ).fetchall()
-    samples = [Decimal(row[0]) for row in reversed(rows)]
-    series = _rank_points(samples)
-    if len(series) == 1:
-        series = series + series
-    rank = iv_rank(samples, samples[-1], minimum) if samples else None
-    return series, rank
-
-
-def _phase_counts(conn, account: str) -> dict[str, int]:
-    if not account:
-        return {}
-    rows = conn.execute(
-        "SELECT phase, count(*) FROM symbol_phases WHERE account_id = %s GROUP BY phase",
-        (account,),
-    ).fetchall()
-    return {phase: count for phase, count in rows}
-
-
-def _phase_table(conn, account: str, symbols: list[str], settings, selected: str = "") -> str:
-    rows = []
-    window_days = settings.news.wash_window_days if settings else 3
-    below = settings.news.wash_sentiment_below if settings else -0.3
-    start = datetime.now(UTC) - timedelta(days=window_days)
-    minimum = settings.strategy.ivr_min_samples if settings else 20
-    for symbol in symbols:
-        phase, tags, tactic = _phase_row(conn, account, symbol)
-        negatives = conn.execute(
-            news_read.render("""
-            SELECT count(*) FROM news_events
-            WHERE symbol = %s AND sentiment < %s AND ts >= %s AND dismissed = false
-            """),
-            (symbol, below, start),
-        ).fetchone()[0]
-        draft = conn.execute(
-            """
-            SELECT id FROM drafts
-            WHERE account_id = %s AND symbol = %s AND status = 'pending'
-            ORDER BY created_at DESC LIMIT 1
-            """,
-            (account, symbol),
-        ).fetchone()
-        link = (
-            f'<a class="draft-link" href="/drafts">{escape(draft[0])}</a>'
-            if draft
-            else DASH
-        )
-        chosen = " selected" if symbol == selected else ""
-        rows.append(
-            f'<tr class="phase-pick{chosen}" data-href="/phase?symbol={quote(symbol)}"'
-            f' tabindex="0" aria-selected="{"true" if symbol == selected else "false"}">'
-            f"<td><b>{escape(symbol)}</b></td>"
-            f"<td>{_phase_badge(phase)}</td>"
-            f"<td class=\"mono\">{escape(_rank_text(conn, symbol, minimum))}</td>"
-            f"<td>{negatives} neg / {window_days}d</td>"
-            f"<td>{_tactic_tag(tactic) if tactic else DASH}</td>"
-            f"<td>{link}</td></tr>"
-        )
-    body = "".join(rows) or "<tr><td colspan=\"6\">The watchlist is empty.</td></tr>"
-    return (
-        "<table class=\"data\"><thead><tr><th>Symbol</th><th>Phase</th><th>IV rank</th>"
-        f"<th>Negative headlines</th><th>Tactic</th><th>Draft</th></tr></thead><tbody>{body}</tbody></table>"
-    )
 
 
 def _phase_row(conn, account: str, symbol: str) -> tuple[str, str, str]:
@@ -4768,8 +3506,9 @@ def _phase_row(conn, account: str, symbol: str) -> tuple[str, str, str]:
 
 
 def _rank_text(conn, symbol: str, minimum: int) -> str:
-    _series, rank = _iv_series(conn, symbol, minimum)
-    return DASH if rank is None else str(rank)
+    """S0c: iv.py retired; the rank column shows a dash."""
+    del conn, symbol, minimum
+    return DASH
 
 
 def _weekly_negatives(conn, below: float) -> list[int]:
@@ -4884,65 +3623,6 @@ _SIM_IDLE = """<svg viewBox="0 0 96 96" fill="none" aria-hidden="true">
 </svg>"""
 
 
-def _simulation(conn, account: str, _query: dict) -> dict:
-    from athena_orchestrator.sim import progress
-
-    if trading_mode() != "paper":
-        body = '<div class="card"><p>Simulation runs in paper mode.</p></div>'
-        return _html("Simulation", "", body, [])
-    info = progress(conn, account, series=True)
-    playing = info["status"] in {"downloading", "active", "halted"}
-    day = escape(info["cursor_label"]) if info["cursor_label"] else DASH
-    window = f'{escape(info["start_label"])} – {escape(info["end_label"])}' if info["start_label"] else DASH
-    step = f'Day {info["day"]} of {info["total"]}' if info["run_id"] else DASH
-    left = f'{info["left"]} cycles left' if info["run_id"] else DASH
-    status = escape(info["label"]) if info["run_id"] else "Idle"
-    spinner = '<span class="sim-spin" aria-hidden="true"></span>' if info["status"] == "active" else ""
-    note = f'<p class="sim-note" id="sim-note">{escape(info["note"])}</p>' if info["note"] else ""
-    buttons = []
-    if info["status"] in {"downloading", "active"}:
-        buttons.append('<button class="btn danger" type="button" data-cmd="sim-halt">Halt</button>')
-    elif info["status"] == "halted":
-        disabled = "" if info["resume"] else " disabled"
-        buttons.append(f'<button class="btn primary" type="button" data-cmd="sim-resume"{disabled}>Resume</button>')
-    else:
-        buttons.append('<button class="btn primary" type="button" data-cmd="simulate">Simulate</button>')
-    if info["run_id"]:
-        buttons.append('<button class="btn danger" type="button" data-cmd="sim-reset">Reset</button>')
-    if playing:
-        rows = []
-        for symbol in info["symbols"]:
-            rows.append(
-                '<div class="card sim-row">'
-                f'<h2><span>{escape(symbol)}</span><span class="sim-window"><span class="tag">Daily</span><span class="tag">60 days</span></span></h2>'
-                f'<div class="chart-box sim-box"><div class="sim-plot" data-symbol="{escape(symbol, quote=True)}"></div></div>'
-                "</div>"
-            )
-        stage = f'<div class="sim-charts scroll-y">{"".join(rows)}</div>'
-        lead = "Played days are green or red. Days not played yet are grey."
-    else:
-        stage = f'<div class="sim-idle">{_SIM_IDLE}<p>Nothing is playing.</p></div>'
-        lead = "Start a paper replay from here."
-    blob = json.dumps(info).replace("<", "\\u003c")
-    body = (
-        '<div class="sim-page">'
-        '<div class="card sim-progress">'
-        '<div class="sim-facts">'
-        f'<div><div class="k">Status</div><div class="v" id="sim-status">{spinner}{status}</div></div>'
-        f'<div><div class="k">Day</div><div class="v" id="sim-day">{day}</div></div>'
-        f'<div><div class="k">Window</div><div class="v" id="sim-window">{window}</div></div>'
-        f'<div><div class="k">Progress</div><div class="v" id="sim-step">{step}</div></div>'
-        f'<div><div class="k">Left</div><div class="v" id="sim-left">{left}</div></div>'
-        "</div>"
-        f"{note}"
-        f'<div class="row-actions">{"".join(buttons)}</div></div>'
-        f"{stage}"
-        "</div>"
-        f'<script type="application/json" id="sim-data">{blob}</script>'
-    )
-    return _html("Simulation", lead, body, [])
-
-
 def _replaying(conn, account: str) -> bool:
     if not account:
         return False
@@ -4972,25 +3652,7 @@ def _change_sort_value(change: str) -> str:
 
 
 def _closes(conn, symbol: str) -> tuple[str, str, str]:
-    from athena_strategy.simbars import in_replay, load_daily
-
-    if in_replay(conn, symbol):
-        daily = load_daily(conn, symbol)
-        if not daily:
-            return DASH, DASH, ""
-        last = Decimal(daily[-1][2])
-        previous = None
-        for row in reversed(daily[:-1]):
-            close = Decimal(row[2])
-            if close == 0 or close == last:
-                continue
-            previous = close
-            break
-        if previous is None or previous == 0:
-            return f"{last:.2f}", DASH, ""
-        change = (last - previous) / previous * Decimal(100)
-        tone = "chg-up" if change > 0 else "chg-down" if change < 0 else ""
-        return f"{last:.2f}", f"{change:+.2f}%", tone
+    """S0c: replay closes retired with simbars.py; live quotes only."""
     from athena_marketdata.pricing import quote_pair
 
     last, previous = quote_pair(conn, symbol)
@@ -5133,30 +3795,6 @@ def _trade_symbol(symbol: str, price: str, account: str) -> str:
         f' data-price="{escape(price, quote=True)}"'
         f' data-account="{escape(account, quote=True)}">Trade</button>'
     )
-
-
-def _trade_price(conn, account: str, settings, symbol: str, form: dict) -> dict:
-    if symbol not in {item.upper() for item in settings.watchlist}:
-        return _pool_patch(False, f"{symbol} is not in this universe.", status=400)
-    from athena_strategy.agents import suggest_trade_price
-
-    side = (form.get("side") or ["BUY"])[0].strip().upper()
-    order = (form.get("order") or ["LMT"])[0].strip().upper()
-    if side not in {"BUY", "SELL"}:
-        side = "BUY"
-    if order not in {"LMT", "STP LMT"}:
-        order = "LMT"
-    result = suggest_trade_price(conn, settings, account, symbol, (form.get("last") or [""])[0], side, order)
-    if not result["ok"]:
-        return _pool_patch(False, result["message"], status=400)
-    body = {
-        "ok": True,
-        "message": result["reason"],
-        "limit": result["limit"],
-        "stop": result["stop"],
-        "reason": result["reason"],
-    }
-    return {"status": 200, "kind": "json", "body": json.dumps(body), "title": "", "lead": "", "chips": []}
 
 
 def _trade_send(account: str, settings, actor: str, symbol: str, form: dict) -> dict:
@@ -5648,16 +4286,6 @@ def _tactic_tag(tactic: str) -> str:
         color = ""
     klass = f"tag {color}".strip()
     return f'<span class="{klass}">{escape(tactic)}</span>'
-
-
-def _rank_points(samples: list[Decimal]) -> list[float]:
-    if not samples:
-        return []
-    low = min(samples)
-    high = max(samples)
-    if high == low:
-        return [0.0 for _item in samples]
-    return [float((item - low) / (high - low) * Decimal(100)) for item in samples]
 
 
 def _phase_badge(phase: str) -> str:

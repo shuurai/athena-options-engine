@@ -1,4 +1,4 @@
-"""INIT then IDLE. Loads settings. Does not send orders."""
+"""INIT then IDLE. Runs the data/monitor cycle (S0c). Only approved orders go to IB."""
 
 from __future__ import annotations
 

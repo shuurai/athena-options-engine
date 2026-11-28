@@ -27,7 +27,6 @@ from unittest.mock import patch
 from athena_orchestrator import console, guardian_regime as gr, iris_view, pages
 from athena_orchestrator import guardian_runner as runs
 from athena_settings.model import standard_payload
-from athena_settings.prompts import AGENT_ORDER, TRADE_NAME
 from athena_store import news_read
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -137,7 +136,6 @@ def _render_iris(*, drafts=None, conn=None, snap=None):
     """Render the real page. Only the LLM/strategy-ish seams are stubbed."""
     conn = conn if conn is not None else _SpyConn()
     with ExitStack() as stack:
-        stack.enter_context(patch("athena_strategy.advisor.today_signals", return_value={}))
         stack.enter_context(patch.object(gr, "latest_label", return_value=_regime_row()))
         if drafts is not None:
             stack.enter_context(patch.object(pages, "_pending_drafts", return_value=list(drafts)))
@@ -147,24 +145,14 @@ def _render_iris(*, drafts=None, conn=None, snap=None):
     return conn, built
 
 
-def _render_strategy():
-    return pages._strategy(_SpyConn(), "U1", {})["body"]
-
-
 def _render_layout(path: str) -> str:
     return console._layout(path, "Iris", "<p>probe</p>", [], conn=_SpyConn())
-
-
-def _agent_names_after(body: str, marker: str) -> list[str]:
-    tail = body[body.index(marker) :]
-    return re.findall(r'data-agent-name="([^"]+)"', tail)
 
 
 class TestIrisRoutesAndNav(unittest.TestCase):
     def test_build_dispatches_canonical_iris(self):
         with (
             patch.object(pages, "_account", return_value="U1"),
-            patch("athena_strategy.advisor.today_signals", return_value={}),
             patch.object(gr, "latest_label", return_value=_regime_row()),
         ):
             built = pages.build(_SpyConn(), "/iris", {})
@@ -174,7 +162,6 @@ class TestIrisRoutesAndNav(unittest.TestCase):
     def test_build_alias_renders_the_same_iris_page(self):
         with (
             patch.object(pages, "_account", return_value="U1"),
-            patch("athena_strategy.advisor.today_signals", return_value={}),
             patch.object(gr, "latest_label", return_value=_regime_row()),
         ):
             canonical = pages.build(_SpyConn(), "/iris", {})
@@ -537,94 +524,6 @@ class TestIrisGuardianSideBand(unittest.TestCase):
         positions = [body.index(token) for token in order]
         self.assertEqual(positions, sorted(positions))
 
-
-class TestOrchestrationColumns(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.body = _render_strategy()
-
-    def test_independent_columns_replace_the_shared_grid(self):
-        self.assertIn('class="agent-columns"', self.body)
-        self.assertIn('data-agent-column="left"', self.body)
-        self.assertIn('data-agent-column="right"', self.body)
-        self.assertNotIn('class="agent-grid"', self.body)
-        self.assertNotIn(".agent-grid", CONSOLE_SRC.read_text())
-
-    def test_trade_card_is_in_the_right_column(self):
-        right_at = self.body.index('data-agent-column="right"')
-        left_at = self.body.index('data-agent-column="left"')
-        trade_at = self.body.index('data-agent-name="Trade"')
-        self.assertLess(left_at, right_at)
-        self.assertGreater(trade_at, right_at)
-
-    def test_trade_is_the_last_card_in_the_right_column(self):
-        names = _agent_names_after(self.body, 'data-agent-column="right"')
-        self.assertTrue(names)
-        self.assertEqual(names[-1], TRADE_NAME)
-        self.assertEqual(names.count(TRADE_NAME), 1)
-
-    def test_right_column_holds_the_expected_agents(self):
-        names = _agent_names_after(self.body, 'data-agent-column="right"')
-        self.assertEqual(set(names), set(pages._ORCH_RIGHT_AGENTS))
-        self.assertNotIn("Consolidator", names)
-
-    def test_left_and_right_sets_partition_all_agent_cards(self):
-        body = self.body
-        left_at = body.index('data-agent-column="left"')
-        right_at = body.index('data-agent-column="right"')
-        left = set(re.findall(r'data-agent-name="([^"]+)"', body[left_at:right_at]))
-        right = set(_agent_names_after(body, 'data-agent-column="right"'))
-        self.assertFalse(left & right)
-        self.assertEqual(left | right, (set(AGENT_ORDER) - {"Consolidator"}) | {TRADE_NAME})
-
-    def test_every_agent_card_carries_a_mobile_order(self):
-        for name in list(AGENT_ORDER) + [TRADE_NAME]:
-            with self.subTest(name=name):
-                self.assertIn(f'data-agent-name="{name}"', self.body)
-        self.assertEqual(self.body.count("data-agent-order="), len(AGENT_ORDER) + 1)
-        self.assertEqual(self.body.count("--agent-order:"), len(AGENT_ORDER) + 1)
-
-    def test_mobile_order_is_sequential_and_matches_agent_order(self):
-        expected = tuple(n for n in AGENT_ORDER if n != "Consolidator") + (TRADE_NAME,)
-        self.assertEqual(pages._ORCH_MOBILE_AGENT_ORDER, expected)
-        self.assertEqual(len(set(pages._ORCH_MOBILE_AGENT_ORDER)), len(expected))
-        for i, name in enumerate(expected, start=1):
-            marker = f'data-agent-name="{name}"'
-            chunk = self.body[self.body.index(marker) : self.body.index(marker) + 200]
-            self.assertIn(f'data-agent-order="{i}"', chunk)
-            self.assertIn(f'style="--agent-order:{i}"', chunk)
-
-    def test_post_action_and_hidden_agent_fields_are_unchanged(self):
-        forms = re.findall(r"<form[^>]*>", self.body)
-        agent_forms = [f for f in forms if 'action="/orchestration"' in f]
-        self.assertEqual(len(agent_forms), len(AGENT_ORDER) + 1)
-        for form in agent_forms:
-            self.assertIn('method="post"', form)
-            self.assertIn('action="/orchestration"', form)
-        hidden = re.findall(r'<input type="hidden" name="agent" value="([^"]+)">', self.body)
-        self.assertEqual(set(hidden), set(AGENT_ORDER) | {TRADE_NAME})
-
-    def test_css_has_independent_stacks_and_mobile_ordering(self):
-        css = CONSOLE_SRC.read_text()
-        self.assertIn(".agent-columns { display: grid;", css)
-        self.assertIn("minmax(0, 1fr) minmax(0, 1fr)", css)
-        self.assertIn(".agent-col { min-width: 0; display: flex; flex-direction: column; gap: 14px; }", css)
-        self.assertIn("order: var(--agent-order, 99)", css)
-        self.assertIn(".agent-col { display: contents; }", css)
-
-    def test_trade_card_helper_accepts_an_explicit_order(self):
-        from types import SimpleNamespace
-
-        prompt = SimpleNamespace(system="sys", execution="exec", reasoning=False)
-        card = pages._trade_prompt_card(prompt, 10)
-        self.assertIn(f'data-agent-name="{TRADE_NAME}"', card)
-        self.assertIn('data-agent-order="10"', card)
-        self.assertIn('--agent-order:10', card)
-
-    def test_iris_css_and_orchestration_css_coexist(self):
-        css = CONSOLE_SRC.read_text()
-        self.assertIn(".iris-page", css)
-        self.assertIn(".agent-columns", css)
 
 
 class TestCopySynchronisation(unittest.TestCase):

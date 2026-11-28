@@ -18,7 +18,6 @@ from athena_settings.model import SettingsPayload
 from athena_settings.repository import save_settings
 from athena_store.backup import prune_snapshots, write_snapshot
 from athena_store.s3 import sync_snapshot
-from athena_strategy.iv import PREMIUM_METHOD, iv_rank
 from athena_strategy.tags import tag_color
 
 from . import runtime
@@ -125,17 +124,9 @@ def watchlist(conn, account: str, symbols: list[str], min_samples: int, today: d
         ).fetchone()
         price, change, tone = ib_move(conn, symbol)
         band, high_pct, low_pct = _year_band(conn, symbol)
-        proxies = conn.execute(
-            """
-            SELECT iv_proxy FROM iv_marks
-            WHERE symbol = %s AND method = %s
-            ORDER BY day DESC
-            LIMIT 26
-            """,
-            (symbol, PREMIUM_METHOD),
-        ).fetchall()
-        samples = [Decimal(row[0]) for row in reversed(proxies)]
-        rank = iv_rank(samples, samples[-1], min_samples) if samples else None
+        # S0c: iv.py retired; the premium-ratio rank column shows no samples.
+        samples = []
+        rank = None
         positions = _positions(conn, account, symbol)
         plan = conn.execute(
             """

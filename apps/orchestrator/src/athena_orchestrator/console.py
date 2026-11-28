@@ -96,8 +96,6 @@ NAV_GROUPS = (
             ("/", "Cockpit"),
             ("/iris", "Iris"),
             ("/drafts", "Drafts"),
-            ("/phase", "NFR board"),
-            ("/audit", "Decisions"),
             ("/news", "News"),
             ("/universe", "Universe"),
             ("/history", "Trade History"),
@@ -111,11 +109,7 @@ NAV_GROUPS = (
         "Configs",
         (
             ("/accounts", "Accounts"),
-            ("/simulation", "Simulation"),
-            ("/orchestration", "Orchestration"),
-            ("/prediction", "Prediction"),
             ("/risk", "Risk & Strategy"),
-            ("/volatility", "Volatility"),
             ("/settings", "Settings"),
             ("/skill", "Skill"),
         ),
@@ -1462,14 +1456,6 @@ def _nav_badges(conn) -> dict[str, tuple[int | str, bool, str]]:
         "SELECT count(*) FROM fills WHERE account_id = %s AND created_at >= %s",
         (account, start),
     ).fetchone()[0]
-    calls = conn.execute(
-        "SELECT count(*) FROM ai_calls WHERE account_id = %s AND called_at >= %s",
-        (account, start),
-    ).fetchone()[0]
-    decisions = conn.execute(
-        "SELECT count(*) FROM decision_trails WHERE account_id = %s AND logged_at >= %s",
-        (account, start),
-    ).fetchone()[0]
     opened = conn.execute(
         """
         WITH latest AS (
@@ -1501,7 +1487,6 @@ def _nav_badges(conn) -> dict[str, tuple[int | str, bool, str]]:
         "/drafts": (int(drafts), False, "awaiting"),
         "/news": (int(news), True, "new today"),
         "/history": (int(fills), False, "new today"),
-        "/audit": (int(calls) + int(decisions), False, "today"),
         "/positions": (int(opened), False, "new today"),
     }
     # Guardian is a side track: a missing table (migration not yet applied)
@@ -1514,17 +1499,6 @@ def _nav_badges(conn) -> dict[str, tuple[int | str, bool, str]]:
         guard = 0
     if guard:
         found["/guard"] = (int(guard), True, "open alerts")
-    from athena_orchestrator.sim import progress
-
-    replay = progress(conn, account)
-    if replay["status"] in {"active", "halted"} and int(replay["total"]) > 0:
-        day = int(replay["day"])
-        total = int(replay["total"])
-        found["/simulation"] = (
-            f"{day}/{total}",
-            replay["status"] == "halted",
-            f"Day {day} of {total}",
-        )
     return {href: item for href, item in found.items() if item[0]}
 
 
@@ -1618,13 +1592,8 @@ def _current_window(now: datetime, athena_slots: str, mobile_slots: str, state: 
 
 
 def _nav_entries() -> list[tuple[str, tuple[tuple[str, str], ...]]]:
-    """Menu groups in order. Simulation is listed only in paper mode."""
-    paper = trading_mode() == "paper"
-    shown = []
-    for group, items in NAV_GROUPS:
-        kept = tuple((href, label) for href, label in items if href != "/simulation" or paper)
-        shown.append((group, kept))
-    return shown
+    """Menu groups in order (S0c: strategy-era pages removed)."""
+    return [(group, items) for group, items in NAV_GROUPS]
 
 
 def _account() -> str:
@@ -1817,7 +1786,7 @@ def _cockpit_body(
     </div>
   </div>
 </div>
-<div class="card fill"><h2>watchlist pulse <a class="more" href="/phase">nfr board →</a></h2>
+<div class="card fill"><h2>watchlist pulse</h2>
   <div class="scroll-y"><table class="data"><thead><tr>
     <th>symbol</th><th>price</th><th>52w</th><th>ivr</th><th>phase</th><th>tags</th><th>side</th><th>option</th><th>dte</th><th>status</th>
   </tr></thead><tbody>{_watch_html(rows)}</tbody></table></div></div>
@@ -4698,21 +4667,6 @@ _CLIENT_JS = r"""
     if (span) span.textContent = (info.start_label || "—") + " – " + (info.end_label || "—");
     if (step) step.textContent = "Day " + info.day + " of " + info.total;
     if (left) left.textContent = info.left + " cycles left";
-    const link = document.querySelector('.nav a[href="/simulation"]');
-    if (!link) return;
-    let badge = link.querySelector(".nav-badge");
-    const on = (info.status === "active" || info.status === "halted") && info.total > 0;
-    if (!on) {
-      if (badge) badge.remove();
-      return;
-    }
-    if (!badge) {
-      badge = document.createElement("span");
-      link.appendChild(badge);
-    }
-    badge.className = info.status === "halted" ? "nav-badge warn" : "nav-badge";
-    badge.textContent = info.day + "/" + info.total;
-    badge.title = "Day " + info.day + " of " + info.total;
   }
   function simStep(span) {
     const raw = span / 5;

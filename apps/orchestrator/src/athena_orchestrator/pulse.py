@@ -129,27 +129,10 @@ def note_view(symbols: list[str], account: str = "") -> None:
 
 
 def ib_move(conn, symbol: str) -> tuple[str, str, str]:
-    """Latest IB price and the change versus the prior day's IB close."""
-    from athena_strategy.simbars import in_replay, load_daily
+    """Latest IB price and the change versus the prior day's IB close.
 
-    if in_replay(conn, symbol):
-        daily = load_daily(conn, symbol)
-        if not daily:
-            return DASH, DASH, ""
-        last = Decimal(daily[-1][2])
-        previous = None
-        for row in reversed(daily[:-1]):
-            close = Decimal(row[2])
-            if close == 0 or close == last:
-                continue
-            previous = close
-            break
-        price = f"{last:,.2f}"
-        if previous is None or previous == 0:
-            return price, DASH, ""
-        change = (last - previous) / previous * Decimal(100)
-        tone = "chg-up" if change > 0 else "chg-down" if change < 0 else ""
-        return price, f"{change:+.2f}%", tone
+    S0c: the replay-bar branch retired with simbars.py; live quotes only.
+    """
     from athena_marketdata.pricing import quote_pair
 
     last, previous = quote_pair(conn, symbol)
@@ -378,19 +361,17 @@ def _stream(symbols: list[str]) -> None:
 
 
 def _live_names(symbols: list[str], markets: dict[str, str]) -> list[str]:
-    """Open names that are not inside a replay. A replay row keeps its stored price."""
-    from athena_strategy.simbars import in_replay
+    """Open names whose market is currently trading.
 
+    S0c: replay exemptions retired with simbars.py; no replay rows exist.
+    """
     now = datetime.now(HKT)
     if not _URL:
         return []
     found = []
-    with connect(_URL) as conn:
-        for symbol in symbols:
-            if in_replay(conn, symbol):
-                continue
-            if cash_open(symbol, now, markets.get(symbol.upper(), "")):
-                found.append(symbol)
+    for symbol in symbols:
+        if cash_open(symbol, now, markets.get(symbol.upper(), "")):
+            found.append(symbol)
     return found
 
 

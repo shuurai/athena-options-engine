@@ -9,7 +9,6 @@ from athena_strategy.drafts import (
     issue_link,
     use_link,
 )
-from athena_strategy.phases import evaluate_watchlist
 
 __all__ = [
     "AmendError",
@@ -17,7 +16,6 @@ __all__ = [
     "decide",
     "draft_facts",
     "ensure_paper_draft",
-    "evaluate_watchlist",
     "issue_link",
     "use_link",
 ]

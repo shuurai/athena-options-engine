@@ -96,41 +96,14 @@ class TestUniverseSeedCoverage(unittest.TestCase):
             self.assertEqual(symbol_market(symbol), "us")
 
 
-class TestAggregatorUntouched(unittest.TestCase):
-    """Option A is config-only. The mean-of-dir_conf logic must not change."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls.advisor = _text("packages/strategy-nfr/src/athena_strategy/advisor.py")
-
-    def test_guidance_snapshot_still_averages_dir_conf(self):
-        self.assertIn("total += conf", self.advisor)
-        self.assertIn("count += 1", self.advisor)
-        self.assertIn("avg = total / count if count else None", self.advisor)
-
-    def test_thresholds_unchanged(self):
-        self.assertIn('avg < 0.45', self.advisor)
-        self.assertIn('avg < 0.6', self.advisor)
-
-    def test_no_new_aggregation_branch(self):
-        for forbidden in ("z-score", "zscore", "risk_off_bucket", "defensive_bucket", "ratio_pair"):
-            self.assertNotIn(forbidden, self.advisor)
-
-    def test_notes_generators_still_present(self):
-        for fn in ("_ib_quotes", "_yahoo_notes", "_calendar_lines"):
-            self.assertIn(fn, self.advisor)
-
-    def test_dir_conf_definition_unchanged(self):
+class TestStaleCopyRemoved(unittest.TestCase):
+    def test_dir_conf_definition_is_kept_in_prompts(self):
+        """S0c: advisor.py is gone, but the prompt surface stays as a togglable
+        config for §5.3 (§16.6 R7)."""
         prompts = _text("packages/settings/src/athena_settings/prompts.py")
         self.assertIn("dir_conf is calibrated P(r > 0) in [0, 1]", prompts)
 
-    def test_forecast_still_written_per_watchlist_symbol(self):
-        agents = _text("packages/strategy-nfr/src/athena_strategy/agents.py")
-        self.assertGreaterEqual(agents.count("for symbol in settings.watchlist:"), 3)
-        self.assertIn("_shadow_prediction", agents)
-
-
-class TestStaleCopyRemoved(unittest.TestCase):
     def test_no_old_seven_semi_literal_in_python(self):
         for rel in (
             "packages/settings/src/athena_settings/model.py",

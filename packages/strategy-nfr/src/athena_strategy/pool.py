@@ -11,8 +11,6 @@ from urllib.request import Request, urlopen
 
 import psycopg
 
-from athena_strategy.agents import record_call
-from athena_strategy.ai_client import classify_symbol
 from athena_strategy.news import yahoo_symbol
 
 log = logging.getLogger("athena.pool")
@@ -91,14 +89,12 @@ def store_profile(
     provider: str = "DSH",
     token: str = "",
 ) -> str:
-    """Store the name, size, and AI classifier badges. A blank field leaves the stored value."""
-    picked, result = classify_symbol(symbol, facts, model, provider, token)
-    payload = picked if picked is not None else {"error": result["error"]}
-    record_call(conn, account, "Universe", symbol, model or "deepseek-flash", provider, "off", result, payload)
-    ai_note = result["error"]
-    name = facts["name"] or ("" if picked is None else picked["name"])
-    classifiers = "" if picked is None else picked["classifiers"]
-    thesis = "" if picked is None else picked["thesis"]
+    """Store the public name and size. S0c: deterministic, no AI classifier call."""
+    del model, provider, token
+    name = facts["name"]
+    classifiers = ""
+    thesis = ""
+    ai_note = ""
     conn.execute(
         """
         INSERT INTO symbol_facts (symbol, name, market_cap, classifiers, thesis)
@@ -140,7 +136,7 @@ def store_profile(
 
 
 def fill_symbol(conn: psycopg.Connection, account: str, symbol: str, model: str) -> str:
-    """Store the public name and size, one price pair, and AI classifier badges."""
+    """Store the public name and size and one price pair (deterministic)."""
     return store_profile(conn, account, symbol, lookup_company(symbol), model)
 
 
@@ -174,8 +170,6 @@ def _note(verb: str, symbol: str, name: str, classifiers: str, ai_note: str, quo
         parts.append(classifiers.replace(",", ", ") + ".")
     elif ai_note:
         parts.append(ai_note)
-    else:
-        parts.append("No classifier was selected.")
     if quote_note:
         parts.append(quote_note)
     return " ".join(parts)

@@ -456,15 +456,12 @@ def skip(conn, account: str, alert_id: int, actor: str, reason: str, now: dateti
 
 def build_snapshot(conn, account: str, rows, drafts, settings) -> Snapshot:
     """Read the store and assemble the R1 snapshot. R3 reuses this verbatim."""
-    from athena_exec.slots import HKT
     from athena_orchestrator.money import ledger
-    from athena_strategy.advisor import today_signals
-
+    # S0c: advisor.today_signals retired. The report renders with no signals.
     if not account:
         return assemble([], [], settings, {}, {}, None, None, None, "HKD", {})
 
-    day = datetime.now(HKT).date()
-    signals = today_signals(conn, account, day)
+    signals: dict = {}
 
     facts: dict[str, tuple[str, ...]] = {}
     for symbol, raw in conn.execute(
