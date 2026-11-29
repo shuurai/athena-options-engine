@@ -416,7 +416,10 @@ class TestEnglishConsistentUI(unittest.TestCase):
 class TestDecisionRecord(unittest.TestCase):
     def test_d111_contract_and_counts_are_recorded(self):
         booklet = (ROOT / "docs/plan/14-guardian-escalation.md").read_text(encoding="utf-8")
-        order = (ROOT / "docs/plan/00-plan-order.md").read_text(encoding="utf-8")
+        # C-20261129-2: the D1-D111 decision ledger is a historical record and
+        # now lives in the verbatim archive; the live 00-plan-order.md is the
+        # Booklet-16-only plan order.
+        order = (ROOT / "docs/plan/00-plan-order-archive.md").read_text(encoding="utf-8")
         settings = (ROOT / "docs/athena/04-settings-and-risk.md").read_text(encoding="utf-8")
         self.assertIn("## 31. English console presentation", booklet)
         self.assertIn("D1–D111 / **112 个节点**", booklet)

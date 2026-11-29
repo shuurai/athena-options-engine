@@ -1111,6 +1111,8 @@ Every registered item gets an explicit S1 answer. **S1 retires exactly one** cod
 - `docs/plan/00-plan-order.md` booklet-16 row next pointer moves from "下一步 S1（需新契约与操作者批准）" to this §22 consolidated contract.
 - `CHANGELOG.md`, `logs/2026-11-29.md`, `.workbuddy/memory/2026-11-29.md` record the batch.
 
+> **Superseded by `C-20261129-2` (2026-11-29, additive note — the bullet above stays verbatim as history).** The operation described in the second bullet moved the next pointer *within the old 2,064-character booklet-16 index row*. That entire old plan order has since been **simplified**: `docs/plan/00-plan-order.md` is now a slim, Booklet-16-only plan order, and the old master plan (including that long index row) is preserved byte-exactly in `docs/plan/00-plan-order-archive.md`. Booklets 01–15 carry archival banners. The current pointer now lives in `00-plan-order.md` §2. No ruling, contract or phase gate in this booklet changed.
+
 ### 22.7 Verification gate for the **implementation** batch (not this doc batch)
 
 - Full suite green from **1032/1032** with an **honest** delta: the three S0-era guards in E9 must be retired/replaced with an explicit count change and a note, never deleted silently or left failing.

@@ -1,5 +1,7 @@
 # 步 2 — 安全不变量与硬门
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **主计划**：[00-plan-order.md](00-plan-order.md) ｜ **状态**：**已落地**（2026-10-11）。D5 允许 short put 与 covered call 并存，`strict_conflict` 可收回旧的一刀切。D6 拒绝并写明缺多少股。D12 (a)，`margin_rate` 默认 20%。
 **依赖**：步 1 ｜ **阻塞**：步 6（第一次真正放开合法开仓）
 

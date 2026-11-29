@@ -1,5 +1,7 @@
 # 15 — Athena v2 / Iris（信号、策略与行动的可观测架构）
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **状态**：Planning / 待裁定；本册只合并现状证据、目标契约与实施顺序，不授权实现。
 **证据截点**：2026-11-24，代码基线 `56739ce`；数据库只读快照见 §2.3。
 > **状态推进（2026-11-25）**：§17 授权的 **V2-P1 静态 Iris ＋ Orchestration 独立双列已交付并验证**，交付记录见 §18；V2-P2–P7 与 V2-Q1–Q15 仍待裁定。上行「不授权实现」原句保留为 `C-20261124-11` 规划批次的历史状态，不改写。

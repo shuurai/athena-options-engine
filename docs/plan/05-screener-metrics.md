@@ -1,5 +1,7 @@
 # 步 5 — 选股与排序下沉到代码
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **主计划**：[00-plan-order.md](00-plan-order.md) ｜ **状态**：**选择逻辑已落地（2026-10-11）**。D37 (c)、D38 (b) 在代码里。D19–D22 按本册推荐落地：Black–Scholes delta、可空流动性列（broker 未返回前不写入，`liquidity` 仍是 `unknown`）、top 3、备兑底价用持股 `avg_price`。无行权价高于成本时，审计记 `cc_no_strike_above_basis`。D39 的 `Volatility reading` 卡片仍属步 9，这些旋钮暂在 Strategy 卡片。发现带保留的是距现价 **以内** 的行权价（最多 8 档、靠近现价），不是 25% 以外的深虚值。
 **依赖**：步 4（需要 `RV20` 算 `σ_ref` 与 delta） ｜ **阻塞**：步 6（状态机消费同一份候选）
 

@@ -1,5 +1,7 @@
 # 步 9 — Risk control 界面：D26、D4a、D36 与行权价带的落地
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **主计划**：[00-plan-order.md](00-plan-order.md) ｜ **状态**：**D26 / D4a / D36 / D37 / D38 / D39 均已裁定并落地**；**D33 / D34 / D35 已于 2026-11-03 裁定**（D34 已落地，D33 / D35 为实施欠账）。**本册零待决**
 **依赖**：步 4（口径结论）、步 5（行权价带口径）、步 7（`paper` 档与验收） ｜ **阻塞**：M3 验收需要它先落地（否则 `paper` 档无法被选中、反相无法被看见、D36 的旧名会随验收档上线）
 

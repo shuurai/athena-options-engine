@@ -1,5 +1,7 @@
 # 11 — Draft reasoning depth (explain + counsel)
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **主计划**：[00-plan-order.md](00-plan-order.md) ｜ **规格对照**：[../athena/03-strategy-news-frontrun.md](../athena/03-strategy-news-frontrun.md)（Narrator / D11）
 **状态**：**Implemented**（2026-10-15），**D40–D45 已于 2026-11-05 追认**。Not on the original signal critical path (steps 1–9). Side track after the wheel + Narrator land. Includes **D45** Telegram Approve-page URL regression.
 **依赖**：步 6 Narrator open gate；`manage_book` CLOSE；D11（LLM 不得改 tactic / size / strike）；control link + tunnel env

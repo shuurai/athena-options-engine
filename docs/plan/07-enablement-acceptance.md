@@ -1,5 +1,7 @@
 # 步 7 — 启用、配置与验收
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **主计划**：[00-plan-order.md](00-plan-order.md) ｜ **状态**：已落地（2026-10-11）
 **依赖**：步 6 ｜ **阻塞**：无。活配置（2026-11-03）：三户 `custom`、paper 户 `paper`、`ZZTEST` `standard`。多日影子对照是操作步骤，不是代码改动
 

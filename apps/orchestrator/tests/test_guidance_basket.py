@@ -176,18 +176,23 @@ class TestDecisionRecord(unittest.TestCase):
         self.assertIn("D1–D111", doc)
         self.assertIn("112 个节点", doc)
 
+    # C-20261129-2: the old master plan (including the D1-D111 decision
+    # ledger, the debt-item-3 closure and the §12 migration-number notes) was
+    # archived verbatim to docs/plan/00-plan-order-archive.md. These are
+    # historical-record guards, so they now read the archive; the live
+    # 00-plan-order.md is the Booklet-16-only plan order.
     def test_00_book_count_updated(self):
-        doc = _text("docs/plan/00-plan-order.md")
+        doc = _text("docs/plan/00-plan-order-archive.md")
         self.assertIn("D1–D111 / 112 个节点全部有裁定", doc)
         self.assertIn("54 条：50 取推荐", doc)
 
     def test_00_book_debt_item_3_closed(self):
-        doc = _text("docs/plan/00-plan-order.md")
+        doc = _text("docs/plan/00-plan-order-archive.md")
         self.assertIn("已解除（2026-11-24，D110", doc)
         self.assertIn("SPY, QQQ, IWM, EEM, SMH, NVDA", doc)
 
     def test_00_book_section_12_note(self):
-        doc = _text("docs/plan/00-plan-order.md")
+        doc = _text("docs/plan/00-plan-order-archive.md")
         self.assertIn("§30 Guidance 篮子修正（第十五轮 D110", doc)
 
     def test_13_book_has_section_3_and_d52_pointer(self):

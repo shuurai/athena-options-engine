@@ -1,5 +1,7 @@
 # 步 4 — 指标与 tags 层
 
+> **已归档 — 2026-11-29，`C-20261129-2`**：本册是旧 NFR／wheel／Advisor／Guardian 策略的**历史记录**，**不再具有前向约束力**。Athena 现行唯一计划为 [`16-athena-sma.md`](16-athena-sma.md)（周线 SMA20/SMA50，`sma-weekly-v1`），旧主计划全文逐字保存于 [`00-plan-order-archive.md`](00-plan-order-archive.md)。保留的基础设施（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 日历／gap audit／周聚合）见 16 册 §1.4／§16.3。**本册正文 verbatim 保留，未改写、未重排、未删除。**
+
 **主计划**：[00-plan-order.md](00-plan-order.md) ｜ **状态**：**D4a 已落地**（2026-10-11）。D16 (a)、D17 (a)、D18 已落地；`SPY` 日线已入库。**4b① 采集已落地**（迁移 `035`，实盘 slot 只追加 `chain_marks`）。**4b② 未做**。A10 仍属步 9。
 **依赖**：步 1（数据口径）、步 3（审计可辨） ｜ **阻塞**：步 5、步 6 ｜ **外溢**：D4b 已拆为 **4b① 采集（挂步 1 之后）** 与 **4b② 消费（留步 5 之后）**，均不在关键路径
 

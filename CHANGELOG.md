@@ -174,3 +174,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-11-28 | Implement S0d: read-time settings payload migration and strategy-free config surface | [C-20261128-8](logs/2026-11-28.md#c-20261128-8) |
 | 2026-11-28 | Ship S0e zero-strategy acceptance, Iris cleanup and orphan debt register | [C-20261128-9](logs/2026-11-28.md#c-20261128-9) |
 | 2026-11-29 | Consolidate S1 data-layer contract and S0 debt dispositions | [C-20261129-1](logs/2026-11-29.md#c-20261129-1) |
+| 2026-11-29 | Simplify plan order to Booklet 16 and archive old strategy history | [C-20261129-2](logs/2026-11-29.md#c-20261129-2) |
