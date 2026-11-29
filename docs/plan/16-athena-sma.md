@@ -1002,3 +1002,125 @@ written **before** any edit, including the survey finding that §16.2's own
 | Explicitly not done | No table drop, no trim of `backup.TABLES`, no new Iris node/edge, no S1+ capability (pinned by `test_s0e_acceptance.TestCanonicalNewsAndS0Closeout.test_s1_capability_modules_do_not_exist`), no engine / 7799 restart. |
 | Rollback | `git revert <sha>` restores the 5 Iris nodes, 11 edges and their `_node_states` entries, the `news_read.py` docstring, and deletes `test_s0e_acceptance.py`; no migration involved. |
 | Next | **S1–S6** per §12, each with its own contract + operator approval. Nothing auto-starts. |
+
+---
+
+## 22. S1 data-layer contract (2026-11-29, pre-implementation, `C-20261129-1`)
+
+> **Status: CONSOLIDATED, NOT APPROVED.** Written doc-first after a read-only
+> survey on 2026-11-29 from the `s0/zero-strategy-baseline` tag (`5b1546a`).
+> §12's S1 row stays frozen. §16.8 R8 and §21.2 require an explicit operator
+> confirmation **before** any S1 implementation; **nothing auto-starts**.
+> This section is a contract plus dispositions only — **zero code, zero
+> migration, zero IBKR call, zero table change, zero deletion, zero engine
+> restart**. The only files changed by this batch are documentation and
+> ledgers.
+
+### 22.1 Read-only survey evidence (2026-11-29)
+
+| # | Finding | Consequence for S1 |
+|---|---|---|
+| E1 | Branch `strategy/sma20-sma50-crossover`: local HEAD == `origin/...` == tag `s0/zero-strategy-baseline` == `5b1546a`; ahead/behind `0 0`; worktree has only the excluded `?? .cursor/` and `?? docs/partnerships/`. S0 gates re-verified: 1032/1032 suite, ledger 146/146, `git diff --check` clean. | Clean rollback base for every S1+ batch; no pending push. |
+| E2 | `migrations/` has **53** SQL files, highest `057_news_canonical.sql`; zero `DROP TABLE`. `apply_migrations()` discovers `sorted(*.sql)` and records the filename in `schema_migrations.version`. `packages/store/pyproject.toml` has a per-file `[tool.hatch.build.targets.wheel.force-include]` entry for each of the 53. | S1's one new table needs exactly **one** migration numbered `058+` (no pre-allocation, §10) **plus one** force-include line. |
+| E3 | `market_bars` = `(symbol text, ts timestamptz, OHLCV numeric, source text)`, `UNIQUE (symbol, ts, source)`. `pricing.daily_bars()` filters `source IN ('ib-daily','ib-delayed')`; all other pricing helpers filter `ib-daily` / `ib-delayed` too. D111 already used an extra inert source (`ib-vix`) with zero schema change. `market_bars` is already in `backup.TABLES`. | A `source='ib-weekly'` row set needs **no new table and no schema change**, stays invisible to the existing rails, and is backed up automatically. |
+| E4 | `broker.historical(contract, duration, bar_size, end)` hardcodes `whatToShow="TRADES"`, `useRTH=True`, `formatDate=1`; `history_span(symbol, "1 Y")` returns `(day, O,H,L,C,V)` tuples with error-162 handling; `daily_history()` is only `"60 D"`. **No weekly `barSizeSetting` call exists anywhere.** | S1 adds a narrow weekly pull method; it does not rewrite the existing broker methods used by the live cycle. |
+| E5 | `weekly.weekly_bars(daily, as_of, adjustment_basis)` aggregates ISO weeks from daily sessions and flags `complete`; its docstring states `adjustment_basis` is a **caller-declared fact** and `None` ⇒ `no_data` + `adjustment_unavailable`. `trading_calendar.py` / `gap_audit.py` intact (P4 plumbing, §3.3). | IBKR weekly rows are authoritative; `weekly_bars()` is a cross-check / live preview builder, never an overwrite. Adjustment must be declared, never assumed. |
+| E6 | **`EARNINGS` marks already exist.** `news.ingest_news()` → `_earnings()` (Nasdaq `api/calendar/earnings`, forward `EARNINGS_LOOKAHEAD_DAYS = 7`) → `_save_marks(conn, "EARNINGS", symbol, ...)` → `calendar_marks`, called every cycle from `paper.py`. This contradicts §3.1's "currently absent, new data dependency" and §13 risk #3. It only covers `settings.watchlist` (37 names), **not** the ~90-name SMA universe. | S1 does **not** build a new earnings source. It extends the existing ingestion to the SMA universe (paced) and honestly records that **historical earnings over the 2y window are unavailable** from a forward-only feed. |
+| E7 | `symbol_facts` (018 + 027/044/049) has `classifiers` / `thesis` free text, **no sector→ETF column**. `pool.py` scrapes a `sector` string into `classifiers`. | §3.1's "existing symbol facts map sector" is not a usable join. S1 pulls VIX + SPY context and records `sector_etf = unknown`; it does not fabricate a mapping. |
+| E8 | `SettingsPayload` has `watchlist` (live seed 37), `data_symbols` (4 VIX series, D111), `symbol_markets`, `guidance_symbols`. D92: the watchlist also drives chains / agents / drafts. §16.7 R3 deliberately deferred all SMA settings fields to S5. | The SMA universe must stay **isolated** from `watchlist`; adding ~90 tickers to the live cycle would flood it. Tier config therefore lives in a frozen versioned module, not in Settings. |
+| E9 | Three S0-era guards will fail the moment S1 lands: `test_news_p3_n3.TestNoSchemaChange.test_no_058_migration` (pins `058*` absent + count 53), `test_pyproject_has_no_new_force_include` (pins no `058_`), and `test_s0e_acceptance.TestCanonicalNewsAndS0Closeout.test_s1_capability_modules_do_not_exist` (`S1_MODULES`). | These are **live guards, not docstrings**. The implementation batch must retire/replace them honestly with a count delta — never bypassed or deleted silently. |
+| E10 | `docs/athena/04-settings-and-risk.md` §2 / §2c and `docs/athena/13-portfolio-advisor.md` §Cycle / §Pages / §Store still describe the advisor engine deleted in S0c; S0d only updated the two `guidance_symbols` rows. | Fold into this batch's documentation pass (§22.6). Historical decision records stay verbatim under a retirement banner. |
+
+### 22.2 Planning gaps the original proposal missed
+
+Recorded here so they are closed by contract, not discovered mid-implementation:
+
+1. **Adjustment is not proven by `TRADES`.** §2.1 demands "adjusted prices only" and an `adjustment_basis` per case/frame, but IBKR `TRADES` with `useRTH=True` is unadjusted. S1 needs a two-pull design (R3), not a single `historical()` call.
+2. **Earnings marks are already produced — but for the wrong symbol set.** The plan treats `EARNINGS` as a new dependency; the real gap is universe coverage and the **absence of historical** earnings for case labels (R6).
+3. **No sector ETF mapping exists** as a join (E7), so §3.1's sector context cannot be built without a separate mapping batch.
+4. **The pacing budget in §15.3 is underestimated.** It assumed 2 requests per symbol (~9–10 min). The honest design is 3 requests per symbol (weekly `TRADES`, weekly `ADJUSTED_LAST`, daily `1 Y`) plus context symbols: ~95 × 3 ≈ 285 requests → **≥14–15 min at 3 s**, longer with exponential backoff (R5).
+5. **The zero-strategy acceptance guards are now a blocker, not a protection** (E9). A doc-only contract cannot leave them in place once S1 is approved.
+6. **The trading universe and the SMA universe are different things.** §15's tiers must not be loaded into `watchlist` (E8); conflating them would silently change the live cycle's behavior.
+
+### 22.3 Frozen boundary
+
+- **Frozen and unchanged**: §2 (`sma-weekly-v1`), §3 (data layer), §10 (table list), §11 (D1–D8 + A1), §12 (S1 row), §15 (tiers / hard filters), §16.3 invariants, §16.4, §21.1 debt register.
+- **S1 delivers exactly**: (a) frozen tier config, (b) IBKR weekly 2y + daily 1y pull with pacing and incremental tails, (c) weekly/daily persistence, (d) VIX + SPY context, (e) `EARNINGS` marks for the SMA universe (forward marks only), (f) one new table `sma_universe_verdicts` with daily suitability verdicts, (g) a read-only suitability display on the **existing** `/universe` route, (h) a documented IB Gateway runbook (§13 #6), (i) read-only dry-run → backup → persist (§12 exit gate).
+- **S1 explicitly does NOT**: create `sma_cases` / `sma_case_frames` / `sma_case_features` / `sma_matches` / `sma_signals` (S2–S5); build the Case library, similarity, forecast, ghost frames or TradeRequests; emit signals or place orders; add SMA settings toggles or risk fields (S5); add Iris nodes, edges, new routes or SSE channels; retire option-flavoured `RiskLimits` fields; drop any orphan table or trim `backup.TABLES`; touch canonical news (`news_read.SOURCE = CANONICAL`), `strategy_events` / SSE, drafts / approvals / orders, `decide()` or account isolation (§16.3); restart the engine or 7799 (§14.3).
+- **One new table, one new migration**, numbered `058+` at implementation time (§10: no pre-allocation).
+
+### 22.4 Interpretation rulings (R1–R10, recommended defaults — confirm as a block)
+
+- **R1 — weekly bars reuse `market_bars`, zero schema change.** Write IBKR weekly OHLCV with `source='ib-weekly'`, `ts` = Monday 00:00 UTC of the ISO week (`weekly_bars().week_start`). `UNIQUE (symbol, ts, source)` already is the `(symbol, timeframe, date)` key of §3.1. `pricing.*` filters keep these rows inert to the existing rails; `backup.TABLES` already includes `market_bars`. No `sma_bars` table, no `ALTER TABLE`.
+- **R2 — IBKR weekly closes are the single source of truth for SMA.** `weekly_bars()` (P4) aggregates stored daily bars only to (i) build the live week-to-date **preview** (§8, visually marked, never a state transition) and (ii) cross-check the IBKR weekly row. A divergence beyond a declared tolerance raises `data_mismatch` and is surfaced; it **never silently overwrites** the IBKR row. Completed weeks only (§2.1).
+- **R3 — adjustment honesty via two pulls.** S1 requests `TRADES` (full OHLCV) and `ADJUSTED_LAST` (adjusted close) for the same weekly window, then scales `open/high/low` by `adjusted_close / raw_close` per week and uses the **adjusted close series** for SMA10/20/50 and slope. `adjustment_basis = 'ib-adjusted-last-scaled'` is recorded per row. If `ADJUSTED_LAST` is unavailable (entitlement / error 162 / empty), the symbol is marked `adjustment_unavailable` + `no_data` and **never enters a case** — no raw prices disguised as adjusted (§2.1, §9). `broker.historical()` gains a narrow optional `what` parameter; its existing callers stay byte-for-byte.
+- **R4 — daily bars reuse tested writers.** `history_span(symbol, "1 Y")` → `pricing.store_ib_daily()` (`ON CONFLICT (symbol, ts, source) DO UPDATE`). Incremental runs pull only the tail. VIX context reuses `data_symbols` / `index_history`; SPY weekly uses the same weekly pull. No new writer path.
+- **R5 — pacing is a hard gate, not a suggestion.** One long-lived connection + request queue, ≥3 s between historical requests, exponential backoff on 162/timeout, per-symbol failure isolation (one bad symbol never aborts the run). Recomputed budget: ~95 symbols × 3 pulls ≈ 285 requests → **≥14–15 min** per full cycle; incremental daily tails ≈ 95 requests ≈ 5 min. The run is scheduled after US close (§8), never intraday. Runbook documents Gateway start, client-id slot, entitlement checks for `ADJUSTED_LAST`, and the ban-avoidance pacing rule.
+- **R6 — earnings: reuse, extend, stay honest.** Reuse `news._earnings()` / `_save_marks()`; pass the SMA universe (paced, forward 7 days) so the §15.2 "no earnings within 5 trading days" gate has real marks for every scanned symbol. **Historical earnings over the 2-year case window are `unknown`** — the Nasdaq feed is forward-only; verdicts record `earnings_history = 'unknown'` and no case label may consume a fabricated date. No new source, no new table, no new dependency (§3.1 / §13 #3 corrected by E6).
+- **R7 — missing sector context is an honest empty.** Verdicts carry `sector_etf = NULL` / `unknown` until a separate mapping batch defines it; `SPY` weekly return and `VIX` close still provide the environment axes (§3.2). No free-text `classifiers` string is coerced into a sector ETF (E7).
+- **R8 — tier config is a frozen versioned module, not a Settings field.** New `sma_universe.py` holds §15's tiers, `SQ → XYZ` alias, dedup, tier tags, `watch_only` / `0.5×` metadata and `SMA_VERSION = "sma-weekly-v1"`. Rationale: §2.1 says changing a frozen parameter requires `sma-weekly-v2`, §16.7 R3 defers SMA settings to S5, and D92 forbids loading the universe into `watchlist` (E8). Module names (`sma_universe.py`, `sma_bars.py`, `sma_verdicts.py`) are deliberately **not** in `test_s0e_acceptance.S1_MODULES`; the obsolete guard is retired in §22.7, not evaded.
+- **R9 — verdicts on one table, displayed on an existing route.**
+  ```sql
+  CREATE TABLE sma_universe_verdicts (
+      symbol            text NOT NULL,
+      as_of             date NOT NULL,
+      tier              text NOT NULL,          -- core/t1/t2/t3/t4/t5
+      scope             text NOT NULL,          -- active/watch_only/optional
+      suitable          boolean NOT NULL,
+      reasons           text[] NOT NULL DEFAULT '{}',  -- §2.4 + §15.2 codes
+      score_weight      numeric NOT NULL DEFAULT 1.0,  -- 0.5 for t5 when enabled
+      weekly_bars       integer NOT NULL DEFAULT 0,
+      daily_bars        integer NOT NULL DEFAULT 0,
+      adjustment_basis  text,
+      sma20             numeric, sma50 numeric, sma20_slope3w numeric,
+      adv_usd           numeric, borrow_fee_pct numeric, short_locate boolean,
+      earnings_next     date,
+      computed_at       timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (symbol, as_of)
+  );
+  ```
+  Unsuitable symbols stay **visible with reason codes** (§2.4): `history_short`, `thin_liquidity`, `penny`, `internal_gap` / `halt`, `no_borrow` / `borrow_expensive`, `no_prior_hill`, `earnings_near`, `below_sma50` / `slope_down`, `adjustment_unavailable`. Tier 4 stays `watch_only` until 100 completed cases (§15.2); Tier 5's `0.5×` is **recorded, not applied** until S4. Rendering extends the existing `/universe` page — **no new route, no new Iris node**. Borrow / short-locate values that IBKR cannot supply are `unknown`, never `false`-as-a-guess.
+- **R10 — dry-run → backup → persist, in that order.** (1) read-only dry-run report: planned symbol count, request budget, per-symbol bar counts, adjustment availability, verdict preview, zero writes; (2) operator review; (3) `backup` snapshot (existing `backup.TABLES`, which already covers `market_bars` / `calendar_marks`); (4) persisted run. No engine / 7799 restart as a side effect (§14.3). No `DROP TABLE`, no trim of `backup.TABLES`, no backfill of orphan tables (§16.3.4 / §16.8 R4).
+
+### 22.5 Disposition per §21.1 debt item
+
+Every registered item gets an explicit S1 answer. **S1 retires exactly one** code item; the rest stay inert and are re-assessed only when a later phase owns the replacement surface (per the operator's "start S1, do not spend another batch on removal" decision).
+
+| §21.1 item | S1 action | Re-assess at |
+|---|---|---|
+| `iv_marks` | Keep. No drop, no backfill, no trim. | S2 (case/feature engine defines the replacement) |
+| `chain_marks` | Keep. | S2 |
+| `option_plans` | Keep the table. **S1 removes the always-empty `cockpit.screen_bar` plan lookup** (see code item below). | S5 (TradeRequest rewrite) |
+| `option_choices` | Keep. | S5 |
+| `mock_signals` | Keep. | S2 |
+| `advisor_signals` | Keep. Its `iris_view.snapshot` count stays a read-only orphan read. | S6 doc closeout |
+| `rv_marks` | Keep. | S2 |
+| `forecast_marks` | Keep. | S4 (forecast replaces it) |
+| `symbol_phases` | **Not debt** — retained writers (`pool` / `drafts` / `pages`). No action. | — |
+| Option-flavoured `RiskLimits` fields | Keep. No live payload migration in S1. | S5 `athena_risk` / risk-surface rewrite |
+| `options.py` (pure math, zero callers) | Keep. S1 has no pricing need. | S2 (case engine owns pricing) |
+| Simulation replay surface | Keep. | S2 / S4 (case-library replay) |
+| `drafts.py` strike-menu helpers + dead emitter graph | Keep. | S5 TradeRequest + approval rewrite |
+| `cockpit.screen_bar` `option_plans` lookup | **RETIRED IN S1** — the only debt this phase removes, as part of the `/universe` verdict display pass. Its result is always empty. | — |
+| Historical advisor sections in `docs/athena/04` / `13` | **CLOSED IN THIS BATCH** (`C-20261129-1`) — retirement banners added, history verbatim (§22.6). | — |
+| `test_news_p3_n3.py` / `test_news_p3_backfill.py` docstrings ("17 wrappers") | Keep verbatim as dark-launch history. **But** `test_news_p3_n3.TestNoSchemaChange` and `test_s0e_acceptance.S1_MODULES` are live guards, not docstrings — retired honestly in the S1 implementation batch (§22.7). | S1 implementation |
+
+### 22.6 Documentation pass (`C-20261129-1`)
+
+- `docs/athena/04-settings-and-risk.md` and `docs/athena/13-portfolio-advisor.md` receive a **retirement banner** near the top stating: the advisor / wheel engines were deleted in S0c, their config retired in S0d, no code reads `advisor.*`, and the only surviving field is top-level `guidance_symbols` (`SPY, QQQ, IWM, EEM, SMH, NVDA`). **All existing text stays verbatim** (§21.1: historical decision records are not rewritten).
+- `docs/plan/00-plan-order.md` booklet-16 row next pointer moves from "下一步 S1（需新契约与操作者批准）" to this §22 consolidated contract.
+- `CHANGELOG.md`, `logs/2026-11-29.md`, `.workbuddy/memory/2026-11-29.md` record the batch.
+
+### 22.7 Verification gate for the **implementation** batch (not this doc batch)
+
+- Full suite green from **1032/1032** with an **honest** delta: the three S0-era guards in E9 must be retired/replaced with an explicit count change and a note, never deleted silently or left failing.
+- New `test_s1_data_layer.py`: frozen tier config + alias/dedup, `ib-weekly` persistence shape, `ADJUSTED_LAST` scaling arithmetic, `adjustment_unavailable` honesty, completed-week rule, pacing queue ≥3 s, incremental tail, `EARNINGS` universe coverage, verdict reason codes, Tier-4 `watch_only`, Tier-5 `0.5×` recorded-not-applied, zero new routes/nodes, zero `DROP TABLE`, `backup.TABLES` unchanged, no orders. Mutation traps (empty haystack / fake adjusted basis / fabricated borrow) must fail and restore byte-identically (SHA-256).
+- `news_read` AST suite still **44/44** with `EXPECTED_SITES = 12`; all **15** kept routes smoke-render; compileall; `uv lock --check` (29 packages); `git diff --check`; wheel contains **54** migrations with the new `058*` `force-include` line; ledger machine check; strict residual grep; `2/2` mutation traps.
+- Real Postgres dry-run evidence: zero writes before backup, then real weekly + daily rows, verdict rows with reason codes, and `adjustment_unavailable` / `no_data` honesty for any symbol IBKR cannot adjust. Zero orders, zero engine restart.
+- One independent commit / rollback per batch, excluding `.cursor/` and `docs/partnerships/` (§16.3.5). Ledger + memory per batch.
+
+### 22.8 Approval gate and rollback
+
+- **Operator confirmation is required before any S1 implementation** (§14, §16.8 R8, §21.2, P6 precedent; doc-first discipline). Confirming §22 authorises **S1 only** — S2–S6 each still need their own contract and approval. Nothing auto-starts.
+- Once confirmed, S1 implementation is a separate batch with its own pre-implementation check, delivery record (§23), verification and independent commit. If the operator rejects a ruling, the contract is amended **before** code, never patched in code.
+- Rollback for this doc batch: `git revert <sha>` restores the four documentation files and deletes `logs/2026-11-29.md`'s entry; **no migration, no code, no data** involved. Rollback baseline for all S1+ work remains the annotated tag `s0/zero-strategy-baseline` (`5b1546a`).

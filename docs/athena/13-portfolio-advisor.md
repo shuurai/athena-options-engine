@@ -1,5 +1,17 @@
 # 13 — Portfolio advisor
 
+> **Retirement notice (2026-11-29, booklet 16 §22.6, `C-20261129-1`).** The
+> advisor engine described on this page was deleted in S0c (`advisor.py`,
+> `manage.py`, `forecast.py` and the wheel modules); its config section was
+> retired in S0d and `advisor_signals` is now a registered zero-writer orphan
+> table (booklet 16 §21.1). **No code writes or reads `advisor.*` today**, and
+> `/iris` no longer renders the advisor report (S0d / S0e). The only surviving
+> item is the top-level `guidance_symbols` field (`SPY, QQQ, IWM, EEM, SMH,
+> NVDA`). Everything below is kept **verbatim as a historical decision record**
+> (D51–D57), not as a description of the running system. The current
+> configuration contract is booklet 16 §16.7; the forward data-layer contract
+> is §22 (S1).
+
 **Status:** Implemented 2026-10-16. Off until Settings → Advisor is on.  
 **Decisions:** [../plan/13-portfolio-advisor.md](../plan/13-portfolio-advisor.md) (D51–D57).
 

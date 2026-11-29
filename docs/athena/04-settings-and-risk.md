@@ -1,5 +1,16 @@
 # 04 — Settings and Risk
 
+> **Retirement notice (2026-11-29, booklet 16 §22.6, `C-20261129-1`).** The
+> advisor / wheel engines described in §2 and §2c below were deleted in S0c
+> and their config sections (`StrategySettings`, `AdvisorSettings`,
+> `PredictionSettings`, `TacticFlags`, `advisor.*`, the strategy wash knobs)
+> were retired in S0d. **No code reads any of those keys today.** The only
+> surviving item from this page's advisor material is the top-level
+> `guidance_symbols` field (`SPY, QQQ, IWM, EEM, SMH, NVDA`). Everything below
+> is kept **verbatim as a historical decision record** — it is not a description
+> of the running system. The current configuration contract is booklet 16
+> §16.7 (S0d) and the forward data-layer contract is §22 (S1).
+
 ## Why Settings are first-class
 
 Athena’s long-term edge is **refining one strategy**. That only works if risk limits, approval privilege, strategy knobs, IB slots, and notify prefs live in one **versioned, auditable Settings store** — not scattered env vars or hard-coded constants.
