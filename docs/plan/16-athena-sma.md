@@ -1126,3 +1126,340 @@ Every registered item gets an explicit S1 answer. **S1 retires exactly one** cod
 - **Operator confirmation is required before any S1 implementation** (§14, §16.8 R8, §21.2, P6 precedent; doc-first discipline). Confirming §22 authorises **S1 only** — S2–S6 each still need their own contract and approval. Nothing auto-starts.
 - Once confirmed, S1 implementation is a separate batch with its own pre-implementation check, delivery record (§23), verification and independent commit. If the operator rejects a ruling, the contract is amended **before** code, never patched in code.
 - Rollback for this doc batch: `git revert <sha>` restores the four documentation files and deletes `logs/2026-11-29.md`'s entry; **no migration, no code, no data** involved. Rollback baseline for all S1+ work remains the annotated tag `s0/zero-strategy-baseline` (`5b1546a`).
+
+---
+
+## 24. Key UX requirements — critical screens (2026-11-30, pre-mock, `C-20261130-1`)
+
+> **Status: CONSOLIDATED, NOT APPROVED.** Written doc-first on 2026-11-30 at HEAD
+> `ebfc1cb` on `strategy/sma20-sma50-crossover`, after a read-only survey of
+> §§1–10, §12, §15, §22 and the repo's actual design surface (`design/README.md`,
+> `design/index.html`, `design/shared/console.css`, `design/shared/athena.js`,
+> `design/tokens/tokens.css`, `design/*/spec.md`).
+>
+> The operator asked to design UI/UX mocks for the **new critical screens** and to
+> **start with key UX requirements for review and approval before any implementation**.
+> This section is that requirements contract. It is **doc-only**: **zero mocks,
+> zero HTML, zero PNG, zero production code, zero routes, zero Iris nodes/edges,
+> zero SSE channels, zero migrations, zero tables, zero IBKR calls, zero settings
+> fields, zero token edits, zero engine restart**. Nothing auto-starts.
+>
+> **§23 is reserved** for the S1 implementation delivery record (§22.8); this
+> section is numbered **§24** so that reservation is not consumed. §12's phase
+> order is unchanged: approving §24 authorises **mock drawing only**, not S1–S6
+> implementation.
+
+### 24.1 Why a UX contract first
+
+The technical build (§12 S1–S6) is further out. Locking the UX contract now is
+what makes the eventual build follow the intended product instead of the other
+way round. §9 already defines the console surfaces in outline; §24 makes them
+reviewable: screen inventory, per-screen information hierarchy, cross-screen
+invariants, honest states, the animation contract, the design-system fit,
+proactive planning gaps, and an explicit approval checklist.
+
+Authority, all read-only this batch: §1.2 (goals / visual animated console),
+§2 (`sma-weekly-v1` state machine, `RE_TEST` / `GRIND` path sub-phases, suitability
+gates), §5.3–5.4 (bounded AI, forecast fan), §6 (frame-exact comparison /
+ghost-car rendering), §7 (risk, TradeRequest, accounts), §8 (daily loop, realtime,
+preview), §9 (console / visual spec), §15 (tiered universe), §22 R1–R10 (data-layer
+honesty, `unknown` values, no new route in S1), §1.4 / §16.3 (kept foundations).
+
+### 24.2 Governing principle (P0) — shape first, numbers second
+
+**Athena SMA is a visual shape-comparison instrument, not a numeric scoring tool.**
+The primary object on screen is the *shape of the price path* — hill forming above
+SMA20, the SMA20 retest, the second rally that fails (`RE_TEST`), the grind around
+the line (`GRIND`), and the path down to the SMA50 zone. Numbers are a secondary
+annotation layer on top of that shape.
+
+Consequences, binding on every screen below:
+
+- The **decision** is "does this shape resemble the shapes that worked before",
+  expressed through frame-exact comparison and ghost futures — never a rigid
+  numeric threshold comparison or a pass/fail badge on a level.
+- Path sub-phases (`RE_TEST`, `GRIND`, `CLEAN_DROP`, …) are **first-class visual
+  elements** (tags on the path, distinct line treatment), not a footnote.
+- No screen presents a single numeric verdict as *the* answer. Confidence and
+  dispersion are always shown alongside, never hidden (§5.4 / §13 #5).
+- A forecast is a **fan** (5/50/95 percentiles) or a **distribution** (median +
+  IQR), never a single line (§8).
+
+### 24.3 Screen inventory — six new critical screens
+
+These are the **new** SMA surfaces. Canvases 01–13 in `design/` are the retained
+foundations (ops home, drafts/approvals, accounts, settings, news, history,
+positions, risk-control UI, AI audit) and are **not redesigned** in this round.
+
+| # | Screen | Job to be done | Anchors | Priority |
+|---|---|---|---|---|
+| **A** | **SMA Cockpit / live case board** | "What is happening across my live cases right now?" | §9.1, §8, §1.2 | P0 |
+| **B** | **Current-week analysis & entry likelihood** | "Where is this symbol in its weekly hill/retest, and is a case likely to open?" | §2.1–2.4, §3, §8 | P0 |
+| **C** | **Case comparison canvas (ghost-car)** | "Does this live case's shape resemble the cases that worked?" — **the core asset** | §6, §9.2, §5.4 | P0 |
+| **D** | **Case library browser** | "What did past cases look like, and what did they do?" | §5.1–5.2, §9.3, §2.3 | P1 |
+| **E** | **Universe suitability & verdicts** | "Which symbols fit the strategy today, and why not the others?" | §2.4, §9.4, §15, §22 R9 | P1 |
+| **F** | **Trade request, portfolio risk & AI verbal note** | "Do I take this trade, at what size, with what heat, and what does the AI say?" | §7, §5.3, §9.5, §8 | P1 |
+
+### 24.4 Per-screen key UX requirements
+
+**A · SMA Cockpit / live case board**
+
+- One card per symbol currently in `WATCH` / `SETUP` / `TRIGGERED` / `IN_TRADE`.
+  `IDLE` symbols get **no card** (they belong on screen E) — no wall of noise.
+- Information hierarchy, top-down: (1) symbol + **state chip** (text label, not
+  colour-only); (2) a **miniature hill / retest shape sparkline** — the primary
+  visual; (3) case-day `N` + **path sub-phase tag** (`RE_TEST` / `GRIND` /
+  `CLEAN_DROP` / …); (4) a secondary numeric rail: median + IQR time-to-SMA50,
+  TP zone, expected R, heat, `LOW/MID/HIGH` confidence, red-flag chips.
+- Primary interaction: click a card → screen C, carrying the symbol and case-day.
+- Realtime: state transitions and sparkline extension animate **only on a real
+  SSE/Iris event**; no idle looping motion (§6.4, §9.1).
+- Honest empty: `no open cases` with the last daily-run timestamp — never a blank grid.
+- Must **never** appear: IVR / DTE / option-chain / wheel / advisor / Strategy 1–3
+  language; a "SMA50 must break" pass/fail badge; any fabricated value.
+
+**B · Current-week analysis & entry likelihood**
+
+- Per symbol: 2y adjusted **weekly** bars with SMA20 / SMA50 lines; the hill and
+  the retest path are the hero, not the numeric distance-to-line.
+- The **current week-to-date bar is a PREVIEW**: visually distinct (dashed /
+  ghosted) with an explicit "preview — not a completed week" label. It **never**
+  triggers a state change in the UI; the state chip only changes after a completed
+  weekly bar and the after-close daily run (§2.1, §8, §13 #4).
+- Entry likelihood is a **qualitative band** ("watch / setup forming / triggered")
+  with the driving reason codes beside it — **never a fabricated percentage**.
+- `adjustment_basis` is visible. `history_short`, `adjustment_unavailable`,
+  `data_mismatch` are explicit states, not silently dropped (§22 R2–R3).
+- Timestamps carry a timezone and a "week of" label; weekly bars are ISO weeks
+  anchored to ET sessions, stored at Monday 00:00 UTC (§22 R1) — the UI must not
+  imply a Sunday or local-time week start.
+- Must **never**: render week-to-date values as completed-week facts, or show raw
+  `TRADES` prices disguised as adjusted (§2.1, §22 R3).
+
+**C · Case comparison canvas (ghost-car) — the core asset**
+
+- **Top**: the live case, `N` frames, full colour, **solid** lines.
+- **Below**: Top-10 library cases, each rendered with **exactly the same `N`-frame
+  window, aspect ratio and axis normalization** as the live card, so shapes are
+  visually comparable (§6.4). Cross-symbol comparison uses ATR / percentage-
+  relative vectors, **no dollar amounts on the comparison axes** (§6.2).
+- Each library card additionally shows its **future frames `N+1 … completion` as
+  dashed / ghosted lines at a fixed opacity (~35%)** — the "GTA ghost car" ahead —
+  visually unmistakable from the solid observed past.
+- A **persistent legend** states: solid = observed, dashed = library future, and
+  an on-screen anti-look-ahead statement: library futures are a **forecast aid
+  only and never influence the match** (§6.3, §12).
+- **Frame scrubber** over case-day indices; pre-trigger frames are negative when
+  the `TRIGGERED` anchor exists, with a SETUP-anchor fallback (D2, §6.1).
+- **Per-frame numbers drawer**: normalized vector, weekly-SMA context snapshot,
+  `preview` flag — opened on demand, never replacing the shape.
+- **Similarity score breakdown** per case (per-frame distance, recency weights,
+  trigger-adjacent double weight) plus `match_confidence` = Top-1 separation;
+  always displayed, not hidden (§6.3).
+- **Forecast fan chart**: 5/50/95 percentile fan for coming days/weeks, never a
+  single line; plus median + IQR time-to-SMA50, expected `RE_TEST` / `GRIND`
+  counts, MAE distribution, R-multiple distribution, expected holding period,
+  MAE-derived stop, `LOW/MID/HIGH` confidence (§5.4, §8).
+- Click a library card → that historical case's **full path** with labels and
+  outcome stats (→ screen D).
+- Animate on new frames via the existing SSE event fabric only; no fake motion.
+- Honest degraded states: below **50 completed cases** the canvas shows
+  `insufficient_library` with progress toward the gate and **no fabricated Top-10**
+  (D5); `no_data` / `adjustment_unavailable` cases are omitted **with the reason
+  shown**, never faked.
+
+**D · Case library browser**
+
+- Filter by all label families in §2.3: path, duration, hill, environment,
+  narrative, touch style. Multi-select, with counts per facet.
+- Each case: frame film rendered **on demand from stored parameters** (no PNG
+  hoarding, §5.1), labels, outcome stats, `adjustment_basis`.
+- Compare/overlay: select cases to overlay on a common normalized axis.
+- Weekly-report view: completed-case review with **conditional-stat drift** (§8).
+- First-class **cold-start** state: library count + progress toward the 50-case
+  similarity gate and the Tier-4 100-case gate, both visible (D5, §15.2, A1).
+
+**E · Universe suitability & verdicts**
+
+- **Extends the existing `/universe` route** — no new route in S1 (§22.3 / R9).
+- **Every** symbol stays visible with `tier` (core/t1…t5), `scope`
+  (active/watch_only/optional), the `suitable` verdict, and **reason codes**.
+  Unsuitable symbols are **never silently filtered out** (§2.4, §22 R9).
+- Tier-4 `watch_only` until 100 completed cases, Tier-5 `0.5×` **recorded-not-
+  applied** (per §22 R9) shown as explicit badges, never applied silently or
+  implied to be live.
+- `unknown` borrow / short-locate / sector-ETF values are shown as **unknown**,
+  never `false`-as-a-guess (§22 R6–R7, R9).
+- The operator caution list (`SMTC`, `SITM`, `MSTR`, `CRWV`, `NBIS`, `BMNR`)
+  appears as `below_sma50` / watch, enforced **mechanically** by the live gate —
+  no hand-maintained blacklist in the UI (§15.2 #5).
+
+**F · Trade request, portfolio risk & AI verbal note**
+
+- TradeRequest card (§7.3): symbol, direction (short stock), **risk-derived qty**,
+  entry method (GTC limit at pullback + per-request market fallback flag), stop
+  price + type, TP zone (SMA50 path), **Top-3 match summary** with conditional
+  stats + expected R + expected duration, **before/after portfolio heat & beta**,
+  full red-flag list.
+- Approval flow **unchanged**: approve / amend / reject, zero orders without
+  approval, every exit its own approval (§7.3, §12, §14.3). No auto-approve.
+- Portfolio heat dashboard (§7.2): 1% NAV per-signal, sector / theme / total /
+  beta caps, current-vs-cap bars, per-account NAV & heat budgets, and the
+  **per-account strategy toggle** across the 3 accounts (account 3 default).
+  Account id **masked / configurable**, never a hard-coded product truth (§7.4,
+  `design/README.md`).
+- **AI verbal recommender** (§5.3, S6): a short, clearly-labelled **verbal note on
+  the SMA20 entry signal only**, quoting engine numbers. Visually **subordinate**
+  (a side note, never a decision button). Forbidden: numeric invention, news-based
+  trading calls, price targets not derived from the case aggregate.
+- **News lens**: information-only panel, no strategy coupling, no "trade this
+  news" affordance (§1.3, §1.4).
+
+### 24.5 Cross-screen invariants (binding on all six)
+
+| # | Invariant | Source |
+|---|---|---|
+| I1 | **Honest states everywhere**: `insufficient_library`, `no_data`, `adjustment_unavailable`, `no_borrow`, `data_mismatch`, `unknown`, `history_short`, `below_sma50`, `earnings_near`. Never a fabricated value, never an unexplained infinite spinner. | §9.5, §22 |
+| I2 | **No look-ahead**: library futures are rendering aids only, never part of the match; ghost always dashed; entry = next open. | §6.3, §12 |
+| I3 | **Preview discipline**: week-to-date / intraday preview visually marked, never triggers a state transition. | §2.1, §8, §13 #4 |
+| I4 | **Shape first, numbers second** (P0 above). | §2.2, §6 |
+| I5 | **Normalized comparability**: ATR / percentage-relative vectors; no dollar amounts on comparison axes. | §6.2 |
+| I6 | **Animation on real events only** via SSE/Iris; no fake motion, no autoplay loops. | §6.4, §8, §9.1 |
+| I7 | **Confidence displayed, not hidden**: `match_confidence`, dispersion, `LOW/MID/HIGH`. | §5.4, §13 #5 |
+| I8 | **AI strictly verbal & bounded** (§5.3). | §5.3, S6 |
+| I9 | **News = information lens only**. | §1.3, §1.4 |
+| I10 | **Human approval gate**: no orders without approval, no auto-approve. | §7.3, §12, §14.3 |
+| I11 | **Account isolation**: per-account toggle, masked / configurable account id. | §7.4, §16.3 |
+| I12 | **Togglable config retained**; no forced-on strategy, no legacy strategy UI. | §1.3, §1.4, §7.5 |
+| I13 | **Single strategy**: zero IVR / DTE / option-plan / wheel / advisor / Strategy 1–3 surface. | §1.3, §4, §7.5 |
+| I14 | **Realtime event updates retained** as the live update fabric. | §1.4, §8 |
+
+### 24.6 Animation & realtime contract
+
+"Very visual / animated" (operator brief) is satisfied by **event-driven motion**,
+not by continuous decoration: state-chip transitions, sparkline/frame extension,
+ghost-card reflow on a new frame, fan-chart re-render on a new daily run — all
+driven by the existing `strategy_events` + SSE + Iris fabric (§1.4). Every moving
+element must be traceable to a real event or a user action (scrubber, filter,
+click). A reduced-motion preference is respected (see G5).
+
+### 24.7 Design-system fit (repo reality — stack-agnostic requirements)
+
+The repo ships **offline static HTML mocks**, not a React/Next.js/Tailwind/shadcn
+app: each canvas is `design/<NN>-<screen>/index.html` + `spec.md`, sharing
+`design/shared/console.css`, `design/shared/athena.js` and
+`design/tokens/tokens.css`. Angled dark Cursor-inspired UI, sharp 2–6px corners,
+clipped accents, mono accents. `design/README.md` is explicit: **product truth for
+behaviour lives in `docs/athena/`; these screens are ideation fixtures**.
+
+Therefore the eventual mocks **must**:
+
+- Reuse the existing token / component system and register **any new colour in
+  `tokens/tokens.css` first** (no one-off hex in a screen).
+- Reuse `Athena.toast`, `modal`, `panel`, `confirmAction`, `simulateLoading`,
+  `sparkline`, `bars`, `Athena.DATA`, `historyRows`.
+- Add new primitives as **registered components**, not one-offs: ghost-frame path
+  renderer, forecast fan chart, frame scrubber, normalized-comparison axes,
+  state chip, path-sub-phase tag.
+- Use new canvas numbers (15+) and cite this §24 in each new `spec.md`.
+- **Not** introduce a new framework, build step, or dependency.
+- Leave canvases 01–13 (retained foundations) untouched.
+
+### 24.8 Planning gaps — things not yet specified (proactive, not blocking)
+
+Recorded so the mock batch answers them by contract rather than discovering them
+mid-drawing. Each has a recommended default in §24.9.
+
+- **G1 · Navigation / IA.** §9 says "new Iris page section" but defines no nav
+  model between A–F, nor where the SMA workspace sits relative to the ops home.
+- **G2 · Card density.** No rule for how many live cases the board shows before
+  grouping or a compact mode is needed.
+- **G3 · Ghost constants.** §6.4 gives "e.g. 35%" but does not freeze opacity,
+  dash pattern or the "identical axes" normalization constant.
+- **G4 · Colour semantics conflict.** The repo tokens `--ath-up:#16c784` (green) /
+  `--ath-down:#ea3943` (red) follow the **US** convention; for a Chinese-user
+  trading console the CN convention is **涨红 / 跌绿** (up red, down green). Using
+  the existing tokens unchanged would render price direction backwards for the
+  operator. Strategy P&L needs a separate palette so "down" is not simultaneously
+  "green = good" and "green = price fell".
+- **G5 · Accessibility.** State chips must not be colour-only; dashed ghost lines
+  must be distinguishable without colour; a reduced-motion path is needed for the
+  very animated panels.
+- **G6 · Time / timezone labels.** Weekly bars are ISO weeks anchored to ET
+  sessions, stored Monday 00:00 UTC (§22 R1); no screen-level rule for date,
+  "week of", or timezone labels exists.
+- **G7 · Responsive / mobile.** `console.css` is a fixed 216px-sidebar desktop
+  grid; no requirement for mobile or narrow viewports has been given.
+- **G8 · Fixture honesty.** `design/README.md` allows realistic fake numbers, but
+  §9.5 forbids fabricated values in the real product. New canvases need a visible
+  **"IDEATION FIXTURE — not live account data"** marker so mock numbers are never
+  mistaken for engine output — especially for honest-state screens.
+- **G9 · Cold-start as the common case.** With D5's 50-case gate, "0 completed
+  cases" is likely the most-seen state for weeks. Empty states must be
+  **first-class screens**, not afterthoughts.
+- **G10 · Weekly report delivery.** §8 defines a weekly report but not whether it
+  is a screen, a notification, or both; no new channel has been authorised.
+
+### 24.9 Rulings for the operator (U1–U8, recommended defaults — confirm as a block)
+
+- **U1 — Screen inventory = A–F** (§24.3), priorities P0 = A / B / C, P1 = D / E / F.
+  Canvases 01–13 stay as retained foundations.
+- **U2 — P0 principle = shape first, numbers second** (§24.2). Path sub-phases are
+  first-class visual elements. No numeric pass/fail verdict on a level; the
+  decision is shape resemblance via frame comparison.
+- **U3 — Ghost-car rendering** = live card on top + Top-10 identical-window cards
+  below + dashed ~35% future frames + persistent solid/dashed legend + on-screen
+  anti-look-ahead statement. Freeze opacity / dash / axis constants in
+  `tokens/tokens.css` before drawing (closes G3).
+- **U4 — Cold start** = `insufficient_library` below 50 completed cases; honest
+  states and empty states are **first-class, designed screens** (closes G9, I1).
+- **U5 — Design system** = existing offline static HTML mocks + tokens / console /
+  athena.js, new registered primitives, new canvas numbers 15+, each `spec.md`
+  citing §24. **No new framework** (closes G1 partially, G8).
+- **U6 — Colour semantics** = add **new** `--ath-price-up` / `--ath-price-down`
+  tokens following the **CN convention (涨红 / 跌绿)** for price bars, keep the
+  existing `--ath-up` / `--ath-down` untouched until separately ruled, and give
+  strategy P&L its own palette (closes G4). **No token file is edited in this
+  doc batch** — this ruling governs the mock batch only.
+- **U7 — AI recommender** = bounded verbal note on screen F only, quoting engine
+  numbers, visually subordinate; news = information lens only (I8, I9).
+- **U8 — Scope of this approval** = approving §24 authorises **mock drawing only**.
+  S1–S6 implementation still follows §12 with its own per-phase contract and
+  approval; nothing auto-starts.
+
+**G1 / G2 / G5 / G6 / G7 / G10** are recorded as open, with working defaults for
+the mock batch: single "SMA" workspace with six sections and the ops home kept as
+the landing page (G1); group-by-state with a compact mode (G2); text labels +
+patterns + reduced-motion (G5); ET date + "week of" + explicit timezone (G6);
+desktop-first, **no mobile mock in this round** (G7); one weekly-report screen plus
+a digest notification, no new channel (G10). The operator may override any of them
+at approval.
+
+### 24.10 What this batch explicitly does NOT do
+
+- Zero mocks, zero `index.html`, zero `spec.md`, zero PNG/SVG asset, zero rendered
+  or printable artifact.
+- Zero production code, zero routes, zero Iris nodes/edges, zero SSE channels,
+  zero migrations, zero tables, zero IBKR calls, zero settings fields, zero token
+  edits, zero engine / 7799 restart.
+- Zero changes to canvases 01–13; zero edits to §2 / §3 / §10 / §11 / §12 / §15 /
+  §16.3 / §16.4 / §21.1 / §22 (all frozen boundaries stay verbatim).
+- Zero changes to canonical news, SSE/Iris fabric, drafts/approvals/orders,
+  account isolation, `decide()`.
+- `.cursor/` and `docs/partnerships/` remain excluded from the commit.
+
+### 24.11 Approval gate, next batch, rollback
+
+- **Operator review and approval of §24 is required before any mock is drawn.**
+  This is the review gate the operator explicitly requested ("start with key UX
+  requirements and let me review and approve before going to implementation").
+- On approval, the **mock-drawing batch** is a separate batch with its own
+  pre-drawing check, delivery record, verification and independent commit. Mocks
+  are **design fixtures**, not implementation; §12's S1–S6 phase gates are
+  unaffected and each phase still needs its own contract + approval (§16.8 R8,
+  §21.2, §22.8).
+- If a ruling is rejected, §24 is amended **before** any drawing, never patched
+  into a mock.
+- Rollback for this doc batch: `git revert <sha>` restores the documentation files
+  and removes the ledger entry; **no migration, no code, no data**. S1+ rollback
+  baseline remains the annotated tag `s0/zero-strategy-baseline` (`5b1546a`).

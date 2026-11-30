@@ -37,6 +37,7 @@
 | 分支 | `strategy/sma20-sma50-crossover` |
 | 回滚基线 | annotated tag `s0/zero-strategy-baseline`（`5b1546a`）；本地 / 远端 / tag 三者一致 |
 | 排除项 | `.cursor/`、`docs/partnerships/` 不进入任何 commit |
+| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）：操作者先审阅批准，才进入 mocks 批次；**批准仅授权画 mocks，不授权实现**。S0–S6 固定顺序不变 |
 
 ---
 
@@ -55,6 +56,7 @@
 | 分层宇宙与硬门（ADV ≥ $40M、borrow < 3%、earnings 5 日、SMA20 > SMA50 且 slope(3w) > 0） | §15 / §2.4 |
 | S0 移除契约与五批交付记录 | §16–§21 |
 | **S1 契约**：调研、规划缺口、冻结边界、R1–R10、债务逐项处置、验证门、批准门 | **§22** |
+| **关键 UX 需求契约**：6 个新关键屏幕、shape-first 原则、跨屏不变量、诚实状态、动效契约、设计系统贴合、10 项规划缺口、U1–U8 裁定、批准门 | **§24**（`C-20261130-1`，pre-mock，`CONSOLIDATED, NOT APPROVED`） |
 | 零策略基座保留项（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 plumbing） | §1.4 / §16.3 |
 | 债务登记（8 orphan 表 + 7 项代码债，逐项处置） | §21.1 / §22.5 |
 
