@@ -179,3 +179,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-11-30 | Draw round-1 ideation mocks for six Athena SMA critical screens A–F | [C-20261130-2](logs/2026-11-30.md#c-20261130-2) |
 | 2026-11-30 | Fix SMA mocks rendering standalone in isolated preview roots | [C-20261130-3](logs/2026-11-30.md#c-20261130-3) |
 | 2026-11-30 | Add a faint per-week vertical ruler to SMA case frames | [C-20261130-4](logs/2026-11-30.md#c-20261130-4) |
+| 2026-11-30 | Add week bars SMA20 SMA50 layers and toggles to SMA case frames | [C-20261130-5](logs/2026-11-30.md#c-20261130-5) |

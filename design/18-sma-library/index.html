@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Athena SMA · D · Case library</title>
-<!-- SMA-INLINE-CSS:BEGIN digest=5023f22db8284952 src=tokens.css+console.css+sma.css+logo.svg -->
+<!-- SMA-INLINE-CSS:BEGIN digest=75cc95a23a1ab225 src=tokens.css+console.css+sma.css+logo.svg -->
 <style data-sma="tokens+console">
 /* Athena design tokens — v2 angled (Cursor-inspired).
    Sharp corners, dark console, mono accents. Ideation mockups only. */
@@ -537,8 +537,32 @@ select:focus-visible {
    (the 300-unit viewBox is stretched with preserveAspectRatio="none"). */
 .sma-week { stroke: #1b2430; stroke-width: 1; }
 .sma-week-major { stroke: #2b3746; }
-.sma-guide { stroke: var(--ath-sma20); stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; }
-.sma-guide.sma50 { stroke: var(--ath-sma50); opacity: .45; }
+
+/* ---- case-frame layers (§28 / R2): bars + SMA20 + SMA50 ---------------
+   All three sit in the SAME canonical ATR-relative space as the observed
+   path, so the identical-axes comparison (§6.4) and "no dollar amounts on
+   comparison axes" (I5) both still hold. The point of the bars: a wick
+   reaching the SMA20 line means that week's LOW touched SMA20, and a body
+   straddling it means the close crossed — neither is visible on a
+   close-only line (§28.2). Visibility is CSS-driven so ONE control on the
+   screen hides/shows the layer on the live frame, every ghost card and
+   every panel body at once, with no re-render and no per-frame state. */
+.sma-bar-wick { stroke-width: 1; opacity: .85; }
+.sma-bar-body { opacity: .78; }
+.sma-bar-wick.up,   .sma-bar-body.up   { stroke: var(--ath-price-up);   fill: var(--ath-price-up); }
+.sma-bar-wick.down, .sma-bar-body.down { stroke: var(--ath-price-down); fill: var(--ath-price-down); }
+
+/* SMA20 = the zero line of the ATR axis: now a first-class line, not a hint */
+.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 1.4; stroke-dasharray: none; opacity: .95; }
+/* SMA50 = (SMA50 - SMA20) / ATR, a real curve below the axis on these cases */
+.sma-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.4; opacity: .85; stroke-linejoin: round; }
+.sma-sma50-zone { fill: var(--ath-sma50); opacity: .06; }
+
+/* shared layer switches — one class on <body>, every frame follows */
+body.hide-bars   .sma-bars    { display: none; }
+body.hide-sma20  .sma-sma20   { display: none; }
+body.hide-sma50  .sma-sma50,
+body.hide-sma50  .sma-sma50-zone { display: none; }
 .sma-observed { fill: none; stroke: var(--ath-observed); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .sma-ghost { fill: none; stroke: var(--ath-ghost); stroke-width: 1.8; stroke-dasharray: 5 4; opacity: .35; stroke-linejoin: round; }
 .sma-area { fill: var(--ath-observed); opacity: .07; }
@@ -562,6 +586,36 @@ select:focus-visible {
 .sma-axislabels .a-zone { color: #c4b5fd; }
 .sma-axislabels .a-t0 { color: var(--ath-trigger); }
 .sma-axislabels .a-week { color: var(--site-text-3); }
+.sma-axislabels .a-bars { color: var(--ath-price-up); }
+
+/* ---- layer helper (§28): one small control row per screen -------------
+   Says out loud what is drawn and lets the operator turn a layer off. It
+   is a real <button> with aria-pressed so the state is not colour-only
+   (G5). The chips live next to the frame, not inside the readout panel. */
+.sma-layers { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sma-layers .lay-cap {
+  font: 9px var(--font-mono); color: var(--site-text-4);
+  text-transform: uppercase; letter-spacing: .07em; margin-right: 2px;
+}
+.sma-layers button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px; cursor: pointer;
+  font: 9.5px var(--font-mono); letter-spacing: .05em; text-transform: uppercase;
+  color: var(--site-text-3);
+  background: transparent; border: 1px solid var(--site-border-strong);
+  clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+.sma-layers button::before {
+  content: ""; width: 7px; height: 7px; flex-shrink: 0; opacity: .35;
+  border: 1px solid currentColor;
+}
+.sma-layers button[aria-pressed="true"] { color: var(--site-text); border-color: var(--site-border-strong); }
+.sma-layers button[aria-pressed="true"]::before { opacity: 1; }
+.sma-layers button .lk { font-size: 8.5px; color: var(--site-text-4); letter-spacing: 0; }
+.sma-layers button[data-layer="bars"][aria-pressed="true"]::before   { background: var(--ath-price-up); border-color: var(--ath-price-up); }
+.sma-layers button[data-layer="sma20"][aria-pressed="true"]::before  { background: var(--ath-sma20); border-color: var(--ath-sma20); }
+.sma-layers button[data-layer="sma50"][aria-pressed="true"]::before  { background: var(--ath-sma50); border-color: var(--ath-sma50); }
+.sma-layers button:focus-visible { outline: 1px solid var(--site-primary); outline-offset: 2px; }
 
 /* ---- ghost legend (U3 / I2) ------------------------------------------- */
 .sma-legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 10.5px var(--font-mono); color: var(--site-text-3); }
@@ -757,7 +811,7 @@ select:focus-visible {
   </main>
 </div>
 
-<!-- SMA-INLINE-JS:BEGIN digest=5023f22db8284952 src=athena.js+sma.js -->
+<!-- SMA-INLINE-JS:BEGIN digest=75cc95a23a1ab225 src=athena.js+sma.js -->
 <script data-sma="athena">
 /* Athena design ideation — shared interaction layer.
    Toasts, modals, slide-in panels, loading, sparkline charts, 6-month fixtures. */
@@ -1147,6 +1201,7 @@ select:focus-visible {
      spark(o)   miniature hill/retest shape for cockpit cards
      fan(o)     5/50/95 forecast fan (never a single line)
      weekly(o)  2y weekly bars + SMA20/SMA50 + week-to-date PREVIEW bar
+     initLayers() wires the §28 layer toggles (body.hide-bars|sma20|sma50)
      fixtures   deterministic, clearly-labelled sample data
 
    Contract enforced here (§24 / §6):
@@ -1220,14 +1275,31 @@ select:focus-visible {
       s += '<line class="sma-grid" x1="' + GEO.padL + '" y1="' + y(v).toFixed(1) +
         '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(v).toFixed(1) + '"/>';
     });
-    // SMA20 reference = 0 on a (close-SMA20)/ATR axis
-    s += '<line class="sma-guide" x1="' + GEO.padL + '" y1="' + y(0).toFixed(1) +
-      '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
-    // SMA50 zone (approx, in ATR units) — a band, never a pass/fail line
-    s += '<rect class="sma-band" x="' + GEO.padL + '" y="' + y(-1.6).toFixed(1) +
+
+    /* ---- R2 layers (§28): weekly bars + SMA20 + SMA50 ------------------
+       All three live in the SAME canonical ATR-relative space, so §6.4
+       identical axes and I5 (no dollar amounts) both survive. Visibility is
+       CSS-driven (body.hide-bars / hide-sma20 / hide-sma50) so one toggle
+       affects every frame on the screen with no re-render. Bars cover
+       OBSERVED weeks only — the future stays a dashed ghost line (I2). */
+    var seed = 0;
+    for (var si = 0; si < obs.length; si++) seed += obs[si] * (si + 1);
+
+    // SMA50 zone band (joins the SMA50 toggle group) — a band, never a pass/fail line
+    s += '<rect class="sma-band sma-sma50-zone" x="' + GEO.padL + '" y="' + y(-1.6).toFixed(1) +
       '" width="' + (GEO.w - GEO.padL - GEO.padR) + '" height="' + (y(-2.2) - y(-1.6)).toFixed(1) + '"/>';
-    // No SVG <text>: axis / zone / sub-phase labels are HTML and stay legible
-    // at any rendered width (§24.7 / G5). The shapes below carry the meaning.
+
+    // SMA50 curve: (SMA50 - SMA20) / ATR, deterministic, observed weeks only
+    if (obs.length > 1) {
+      var sma50 = obs.map(function (_v, i) {
+        return -2.06 + 0.021 * i + 0.11 * Math.sin(i * 0.55 + seed * 0.21);
+      });
+      s += '<path class="sma-sma50" d="' + path(sma50, 0) + '"/>';
+    }
+
+    // SMA20 = 0 on a (close - SMA20)/ATR axis — first-class line (was a faint guide)
+    s += '<line class="sma-guide sma-sma20" vector-effect="non-scaling-stroke" x1="' + GEO.padL +
+      '" y1="' + y(0).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
 
     // sub-phase bands (RE_TEST / GRIND) — first-class visual elements
     (o.subphases || []).forEach(function (sp) {
@@ -1235,6 +1307,36 @@ select:focus-visible {
       s += '<rect class="sma-band" x="' + x0.toFixed(1) + '" y="' + GEO.padT +
         '" width="' + (x1 - x0).toFixed(1) + '" height="' + (GEO.h - GEO.padT - GEO.padB) + '"/>';
     });
+
+    /* WEEK BARS: per-week OHLC in ATR units. A wick reaching y=0 means the
+       week's LOW touched SMA20; a body straddling 0 means the close crossed
+       it. That is the retest signal a single close-line cannot show (§28.2). */
+    if (obs.length) {
+      var barW = (GEO.w - GEO.padL - GEO.padR) / (TOTAL - 1) * 0.54;
+      s += '<g class="sma-bars">';
+      for (var bi = 0; bi < obs.length; bi++) {
+        var bc = obs[bi];
+        var bo = bi > 0 ? obs[bi - 1] : bc - 0.22;
+        var up = bc >= bo;
+        var cls = up ? "up" : "down";
+        var wh = 0.15 + 0.13 * Math.abs(Math.sin(bi * 1.63 + seed * 0.37));
+        var wl = 0.15 + 0.13 * Math.abs(Math.cos(bi * 1.11 + seed * 0.29));
+        var bh = Math.max(bo, bc) + wh;
+        var bl = Math.min(bo, bc) - wl;
+        var bx = x(bi);
+        var yt = y(Math.max(bo, bc));
+        var yb = Math.max(yt + 1.6, y(Math.min(bo, bc)));
+        s += '<line class="sma-bar-wick ' + cls + '" vector-effect="non-scaling-stroke" x1="' +
+          bx.toFixed(1) + '" y1="' + y(bh).toFixed(1) + '" x2="' + bx.toFixed(1) +
+          '" y2="' + y(bl).toFixed(1) + '"/>';
+        s += '<rect class="sma-bar-body ' + cls + '" x="' + (bx - barW / 2).toFixed(1) +
+          '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) +
+          '" height="' + (yb - yt).toFixed(1) + '"/>';
+      }
+      s += '</g>';
+    }
+    // No SVG <text>: axis / zone / sub-phase labels are HTML and stay legible
+    // at any rendered width (§24.7 / G5). The shapes below carry the meaning.
 
     // observed (solid) + area
     if (obs.length > 1) {
@@ -1426,9 +1528,53 @@ select:focus-visible {
     return { closes: closes, sma20: a20, sma50: a50, preview: closes[63] - 1.1 };
   }
 
+  /* ---- initLayers(): wire the §28 layer helper ------------------------
+     Visibility is a class on <body>, never per-frame state, so one click
+     hides/shows a layer on the live frame, every ghost card and every
+     panel body at once — including cards re-rendered later — with no
+     re-render of the chart at all. Buttons carry aria-pressed so the
+     on/off state is not signalled by colour alone (G5).
+     Guarded for headless use: the Node/vm guard harness loads this file
+     with no DOM, and must still be able to call frame(). */
+  function initLayers(root) {
+    if (typeof document === "undefined") return null;
+    var scope = root || document;
+    var btns = scope.querySelectorAll(".sma-layers [data-layer]");
+    if (!btns.length) return null;
+    var all = [].slice.call(btns);
+    var body = document.body;
+
+    // <body> is the single source of truth: a later panel opened on the same
+    // screen picks up whatever the operator already switched off.
+    function isOn(layer) { return !body.classList.contains("hide-" + layer); }
+
+    function paint(layer) {
+      var on = isOn(layer);
+      all.forEach(function (b) {
+        if (b.getAttribute("data-layer") === layer) {
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        }
+      });
+    }
+
+    ["bars", "sma20", "sma50"].forEach(paint);
+
+    all.forEach(function (btn) {
+      if (btn.getAttribute("data-bound") === "1") return;
+      btn.setAttribute("data-bound", "1");
+      var layer = btn.getAttribute("data-layer");
+      btn.addEventListener("click", function () {
+        body.classList.toggle("hide-" + layer);
+        paint(layer);
+      });
+    });
+    return all;
+  }
+
   window.AthenaSMA = {
     GEO: GEO, DOMAIN: DOMAIN, TOTAL: TOTAL,
     frame: frame, spark: spark, fan: fan, weekly: weekly,
+    initLayers: initLayers,
     fixtures: { cases: CASES, library: LIB, universe: UNIVERSE, weekly: weeklyFixture() }
   };
 })();
@@ -1509,13 +1655,20 @@ select:focus-visible {
   document.getElementById("overlayBtn").addEventListener("click", function () {
     if (!picked.size) { A.toast("Nothing selected", "Tick overlay on 2+ cases first", "warn"); return; }
     const rows = CASES.filter(function (c) { return picked.has(c.id); });
-    A.panel({ title: "Overlay · " + rows.length + " cases · common normalized axis", body:
+    const pnl = A.panel({ title: "Overlay · " + rows.length + " cases · common normalized axis", body:
       '<p style="font-size:12px;color:var(--site-text-3);line-height:1.6;margin-bottom:12px">Every frame below uses the same canonical viewBox and ATR-relative domain, so shapes are directly comparable. No dollar amounts on the axis (I5).</p>' +
-      '<div class="sma-axislabels" style="margin:-6px 0 12px"><span>+3 ×ATR</span><span class="a-zero">SMA20 = 0</span><span>−2 ×ATR</span><span class="a-zone">horizontal band = SMA50 ZONE</span><span class="a-week">│ 1 line = 1 week · brighter = 4 weeks</span></div>' +
+      '<div class="sma-axislabels" style="margin:-6px 0 8px"><span>+3 ×ATR</span><span class="a-zero">SMA20 = 0</span><span>−2 ×ATR</span><span class="a-zone">horizontal band = SMA50 ZONE</span><span class="a-bars">▮ 1 bar = 1 week · wick to SMA20 = the week\'s low touched it</span><span class="a-week">│ 1 line = 1 week · brighter = 4 weeks</span></div>' +
+      '<div class="sma-layers" style="margin-bottom:12px"><span class="lay-cap">all frames</span>' +
+        '<button type="button" data-layer="bars" aria-pressed="true">week bars <span class="lk">OHLC</span></button>' +
+        '<button type="button" data-layer="sma20" aria-pressed="true">SMA20 <span class="lk">zero line</span></button>' +
+        '<button type="button" data-layer="sma50" aria-pressed="true">SMA50 <span class="lk">curve</span></button></div>' +
       rows.map(function (c) {
         return '<div style="margin-bottom:10px"><div style="font:10px var(--font-mono);color:var(--site-text-4);margin-bottom:4px">' + c.id + " · " + c.sym + " · " + c.path + " · " + c.outcome + "</div>" +
           '<div class="sma-chart" style="padding:4px 6px">' + S.frame({ observed: c.observed, future: c.future, zipper: true, axis: true }) + "</div></div>";
       }).join("") });
+    // §28: the helper lives inside the overlay because the frames do. The
+    // on/off state is a <body> class, so it survives closing and reopening.
+    S.initLayers(pnl);
   });
   document.getElementById("driftMore").addEventListener("click", function () {
     A.panel({ title: "Conditional-stat drift · §8", body:

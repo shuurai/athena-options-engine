@@ -30,3 +30,13 @@ No week-to-date value presented as a completed-week fact; no state transition tr
 
 ## Fixtures
 `AthenaSMA.fixtures.weekly` (64 weekly bars + preview) and `AthenaSMA.fixtures.cases` shapes. Reason codes are illustrative.
+
+## Case-frame layers (§28 / R2, `C-20261130-5`)
+The "Path reading" case frame now carries three layers from `AthenaSMA.frame()` — weekly
+OHLC bars (red 涨 / green 跌), a first-class cyan SMA20 line at `y = 0`, and a violet SMA50
+curve — all in the same canonical ATR space. A wick reaching the SMA20 line means the week's
+low touched it; a body straddling it means the close crossed it. One **case frame** helper
+(three `aria-pressed` chips) sits under the axis labels and governs every frame on the screen.
+The 2y weekly hero above is intentionally **not** changed: it stays the price-space chart
+with its own SMA20/SMA50 lines and legend (§28.5). Bars cover observed weeks only; future
+stays a dashed ghost; no SVG text on the comparison frame.

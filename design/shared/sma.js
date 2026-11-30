@@ -6,6 +6,7 @@
      spark(o)   miniature hill/retest shape for cockpit cards
      fan(o)     5/50/95 forecast fan (never a single line)
      weekly(o)  2y weekly bars + SMA20/SMA50 + week-to-date PREVIEW bar
+     initLayers() wires the §28 layer toggles (body.hide-bars|sma20|sma50)
      fixtures   deterministic, clearly-labelled sample data
 
    Contract enforced here (§24 / §6):
@@ -79,14 +80,31 @@
       s += '<line class="sma-grid" x1="' + GEO.padL + '" y1="' + y(v).toFixed(1) +
         '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(v).toFixed(1) + '"/>';
     });
-    // SMA20 reference = 0 on a (close-SMA20)/ATR axis
-    s += '<line class="sma-guide" x1="' + GEO.padL + '" y1="' + y(0).toFixed(1) +
-      '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
-    // SMA50 zone (approx, in ATR units) — a band, never a pass/fail line
-    s += '<rect class="sma-band" x="' + GEO.padL + '" y="' + y(-1.6).toFixed(1) +
+
+    /* ---- R2 layers (§28): weekly bars + SMA20 + SMA50 ------------------
+       All three live in the SAME canonical ATR-relative space, so §6.4
+       identical axes and I5 (no dollar amounts) both survive. Visibility is
+       CSS-driven (body.hide-bars / hide-sma20 / hide-sma50) so one toggle
+       affects every frame on the screen with no re-render. Bars cover
+       OBSERVED weeks only — the future stays a dashed ghost line (I2). */
+    var seed = 0;
+    for (var si = 0; si < obs.length; si++) seed += obs[si] * (si + 1);
+
+    // SMA50 zone band (joins the SMA50 toggle group) — a band, never a pass/fail line
+    s += '<rect class="sma-band sma-sma50-zone" x="' + GEO.padL + '" y="' + y(-1.6).toFixed(1) +
       '" width="' + (GEO.w - GEO.padL - GEO.padR) + '" height="' + (y(-2.2) - y(-1.6)).toFixed(1) + '"/>';
-    // No SVG <text>: axis / zone / sub-phase labels are HTML and stay legible
-    // at any rendered width (§24.7 / G5). The shapes below carry the meaning.
+
+    // SMA50 curve: (SMA50 - SMA20) / ATR, deterministic, observed weeks only
+    if (obs.length > 1) {
+      var sma50 = obs.map(function (_v, i) {
+        return -2.06 + 0.021 * i + 0.11 * Math.sin(i * 0.55 + seed * 0.21);
+      });
+      s += '<path class="sma-sma50" d="' + path(sma50, 0) + '"/>';
+    }
+
+    // SMA20 = 0 on a (close - SMA20)/ATR axis — first-class line (was a faint guide)
+    s += '<line class="sma-guide sma-sma20" vector-effect="non-scaling-stroke" x1="' + GEO.padL +
+      '" y1="' + y(0).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
 
     // sub-phase bands (RE_TEST / GRIND) — first-class visual elements
     (o.subphases || []).forEach(function (sp) {
@@ -94,6 +112,36 @@
       s += '<rect class="sma-band" x="' + x0.toFixed(1) + '" y="' + GEO.padT +
         '" width="' + (x1 - x0).toFixed(1) + '" height="' + (GEO.h - GEO.padT - GEO.padB) + '"/>';
     });
+
+    /* WEEK BARS: per-week OHLC in ATR units. A wick reaching y=0 means the
+       week's LOW touched SMA20; a body straddling 0 means the close crossed
+       it. That is the retest signal a single close-line cannot show (§28.2). */
+    if (obs.length) {
+      var barW = (GEO.w - GEO.padL - GEO.padR) / (TOTAL - 1) * 0.54;
+      s += '<g class="sma-bars">';
+      for (var bi = 0; bi < obs.length; bi++) {
+        var bc = obs[bi];
+        var bo = bi > 0 ? obs[bi - 1] : bc - 0.22;
+        var up = bc >= bo;
+        var cls = up ? "up" : "down";
+        var wh = 0.15 + 0.13 * Math.abs(Math.sin(bi * 1.63 + seed * 0.37));
+        var wl = 0.15 + 0.13 * Math.abs(Math.cos(bi * 1.11 + seed * 0.29));
+        var bh = Math.max(bo, bc) + wh;
+        var bl = Math.min(bo, bc) - wl;
+        var bx = x(bi);
+        var yt = y(Math.max(bo, bc));
+        var yb = Math.max(yt + 1.6, y(Math.min(bo, bc)));
+        s += '<line class="sma-bar-wick ' + cls + '" vector-effect="non-scaling-stroke" x1="' +
+          bx.toFixed(1) + '" y1="' + y(bh).toFixed(1) + '" x2="' + bx.toFixed(1) +
+          '" y2="' + y(bl).toFixed(1) + '"/>';
+        s += '<rect class="sma-bar-body ' + cls + '" x="' + (bx - barW / 2).toFixed(1) +
+          '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) +
+          '" height="' + (yb - yt).toFixed(1) + '"/>';
+      }
+      s += '</g>';
+    }
+    // No SVG <text>: axis / zone / sub-phase labels are HTML and stay legible
+    // at any rendered width (§24.7 / G5). The shapes below carry the meaning.
 
     // observed (solid) + area
     if (obs.length > 1) {
@@ -285,9 +333,53 @@
     return { closes: closes, sma20: a20, sma50: a50, preview: closes[63] - 1.1 };
   }
 
+  /* ---- initLayers(): wire the §28 layer helper ------------------------
+     Visibility is a class on <body>, never per-frame state, so one click
+     hides/shows a layer on the live frame, every ghost card and every
+     panel body at once — including cards re-rendered later — with no
+     re-render of the chart at all. Buttons carry aria-pressed so the
+     on/off state is not signalled by colour alone (G5).
+     Guarded for headless use: the Node/vm guard harness loads this file
+     with no DOM, and must still be able to call frame(). */
+  function initLayers(root) {
+    if (typeof document === "undefined") return null;
+    var scope = root || document;
+    var btns = scope.querySelectorAll(".sma-layers [data-layer]");
+    if (!btns.length) return null;
+    var all = [].slice.call(btns);
+    var body = document.body;
+
+    // <body> is the single source of truth: a later panel opened on the same
+    // screen picks up whatever the operator already switched off.
+    function isOn(layer) { return !body.classList.contains("hide-" + layer); }
+
+    function paint(layer) {
+      var on = isOn(layer);
+      all.forEach(function (b) {
+        if (b.getAttribute("data-layer") === layer) {
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        }
+      });
+    }
+
+    ["bars", "sma20", "sma50"].forEach(paint);
+
+    all.forEach(function (btn) {
+      if (btn.getAttribute("data-bound") === "1") return;
+      btn.setAttribute("data-bound", "1");
+      var layer = btn.getAttribute("data-layer");
+      btn.addEventListener("click", function () {
+        body.classList.toggle("hide-" + layer);
+        paint(layer);
+      });
+    });
+    return all;
+  }
+
   window.AthenaSMA = {
     GEO: GEO, DOMAIN: DOMAIN, TOTAL: TOTAL,
     frame: frame, spark: spark, fan: fan, weekly: weekly,
+    initLayers: initLayers,
     fixtures: { cases: CASES, library: LIB, universe: UNIVERSE, weekly: weeklyFixture() }
   };
 })();

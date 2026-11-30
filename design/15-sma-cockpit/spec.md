@@ -29,3 +29,12 @@ No IVR / DTE / option-chain / wheel / advisor / Strategy 1–3 language; no "SMA
 
 ## Fixtures
 6 cases from `AthenaSMA.fixtures.cases` (NVDA, CRWD, SMCI, PLTR, MU, APP). Library `34/50`, heat `2.1%`. All numbers are illustrative mock values.
+
+## Case-frame layers (§28 / R2, `C-20261130-5`)
+Every card sparkline now carries three layers from `AthenaSMA.frame()` — weekly OHLC bars
+(red 涨 / green 跌, CN convention U6), a first-class cyan SMA20 line at `y = 0`, and a violet
+SMA50 curve — all in the same canonical ATR space, so a wick reaching SMA20 means that week's
+low touched it. One **card frames** helper with three `aria-pressed` chips sits above the
+board, outside the re-rendered region; `AthenaSMA.initLayers()` stores visibility as a
+`body.hide-*` class so all card frames follow a single click. Bars cover observed weeks only;
+future stays a dashed ghost. No price-space candles, no SVG text.

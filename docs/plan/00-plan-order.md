@@ -37,7 +37,7 @@
 | 分支 | `strategy/sma20-sma50-crossover` |
 | 回滚基线 | annotated tag `s0/zero-strategy-baseline`（`5b1546a`）；本地 / 远端 / tag 三者一致 |
 | 排除项 | `.cursor/`、`docs/partnerships/` 不进入任何 commit |
-| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）；**§25 round-1 mocks（六屏 A–F，canvases 15–20）已按操作者「先画一轮 mocks」指示以设计夹具形式交付**（`C-20261130-2`）；**§26 已修复六屏在独立预览根下的渲染**（`C-20261130-3`）；**§27 已按操作者反馈为每个 frame 增加每周竖线尺**（`C-20261130-4`，24 条 faint 线 + 每 4 周 major + HTML 图例，零数字、零 SVG text）—— mocks 是实现前的可视化审阅物，**不构成 §24 批准、不授权任何实现**；S0–S6 固定顺序不变 |
+| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）；**§25 round-1 mocks（六屏 A–F，canvases 15–20）已按操作者「先画一轮 mocks」指示以设计夹具形式交付**（`C-20261130-2`）；**§26 已修复六屏在独立预览根下的渲染**（`C-20261130-3`）；**§27 已按操作者反馈为每个 frame 增加每周竖线尺**（`C-20261130-4`，24 条 faint 线 + 每 4 周 major + HTML 图例，零数字、零 SVG text）；**§28 已按操作者反馈为每个 case frame 增加周 K 线柱 + SMA20 + SMA50 三层与开关 helper**（`C-20261130-5`，同一 ATR 空间、observed-only、body 级 CSS 开关、15–18 屏各一个 helper）—— mocks 是实现前的可视化审阅物，**不构成 §24 批准、不授权任何实现**；S0–S6 固定顺序不变 |
 
 ---
 
@@ -60,6 +60,7 @@
 | **Round-1 UX mocks 交付记录**：六屏 A–F、共享原语、identical-axes 不变量、诚实状态、明确不做、验证与回滚 | **§25**（`C-20261130-2`，design ideation fixtures，非实现） |
 | **独立渲染修复**：artifact-card 隔离根导致外链 404 的根因、内联快照生成器、mutation traps、独立根 6/6 渲染验证 | **§26**（`C-20261130-3`，仅修复渲染，不改任何 UX 裁定） |
 | **每周 frame 竖线尺**：R1 裁定（24 条 faint 线 / 每 4 周 major / 无 SVG text / identical axes 不变）、明确不做、验证与回滚 | **§27**（`C-20261130-4`，design fixture refinement，非实现） |
+| **Case frame 三层 + 开关**：R2 裁定（周 K 柱 / SMA20 / SMA50 同处 ATR 空间、wick 触及 SMA20 = 周内低点回踩、observed-only、`body.hide-*` CSS 开关、15–18 屏各一个 helper）、明确不做、验证与回滚 | **§28**（`C-20261130-5`，design fixture refinement，非实现） |
 | 零策略基座保留项（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 plumbing） | §1.4 / §16.3 |
 | 债务登记（8 orphan 表 + 7 项代码债，逐项处置） | §21.1 / §22.5 |
 

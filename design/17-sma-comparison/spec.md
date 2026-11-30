@@ -35,3 +35,13 @@ No single-line forecast; no numeric pass/fail verdict on a level; no idle animat
 
 ## Fixtures
 `AthenaSMA.fixtures.library` (10 cases with `observed` + `future` tails) and live `cases`. Scores, distances and fan percentiles are illustrative.
+
+## Case-frame layers (§28 / R2, `C-20261130-5`)
+The live frame and all ten ghost cards now carry three layers from `AthenaSMA.frame()` —
+weekly OHLC bars (red 涨 / green 跌), a first-class cyan SMA20 line at `y = 0`, and a violet
+SMA50 curve — all in the same canonical ATR space, so identical axes (§6.4) and "no dollar
+amounts" (I5) both survive. A wick reaching SMA20 means the week's low touched it; a body
+straddling it means the close crossed it. One **all frames** helper (three `aria-pressed`
+chips) sits on the live card; `AthenaSMA.initLayers()` writes a single `body.hide-*` class, so
+it also governs scrubber re-renders, ghost cards and panel bodies with no re-render. Bars cover
+observed weeks only; future stays a dashed ghost (I2).

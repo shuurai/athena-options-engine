@@ -1751,3 +1751,114 @@ production code / routes / Iris / SSE / migrations/tables / IBKR calls   0 / 0 /
 
 **Ruling R1 delivered.** §24 status remains `CONSOLIDATED, NOT APPROVED`; S1–S6 gates
 unchanged; no implementation authorised by this batch.
+
+---
+
+## 28. Case-frame layers: week bars + SMA20 + SMA50 with toggles (2026-11-30, `C-20261130-5`)
+
+> **Status: DESIGN DECISION RECORDED — implementation follows this section.**
+> Design-fixture refinement only. §24 remains `CONSOLIDATED, NOT APPROVED`, §12 S1–S6
+> gates unchanged, **zero production code / routes / Iris / SSE / migrations / tables /
+> IBKR calls / settings fields / engine restart**. §23 stays reserved for S1.
+
+### 28.1 Operator request
+
+> "On each of these case frames, i need to see the week trade bars. I need to see the
+> SMA20 line and the SMA50 line all 3 things with a little helper to toggle on off ui
+> elements. Just a line doesn't mean anything as I can't see if `week price` is touching
+> sma 20 line."
+
+### 28.2 The problem this fixes
+
+§25/§27 frames draw **one normalised line** — `(close − SMA20) / ATR`. The SMA20 sits at
+`y = 0`, but a weekly **low** touching SMA20 is invisible: only the close is drawn. Yet
+"the weekly low retests SMA20, the close holds above" **is the entry signal** the whole
+strategy is built on (§2, `RE_TEST` / `GRIND`). A single line therefore cannot express the
+one thing the operator most needs to see. Weekly OHLC bars carry the low, so the touch
+becomes literal.
+
+### 28.3 Ruling R2 — three toggleable layers, in the same canonical ATR space
+
+Every `AthenaSMA.frame()` gains three layers, all mapped into the **existing** canonical
+`viewBox="0 0 300 110"` and ATR-relative domain (so §6.4 identical axes and I5 "no dollar
+amounts" both survive):
+
+1. **WEEK BARS** — per-week OHLC mapped to `(value − SMA20) / ATR`: a wick from the week's
+   high to low, a body from open to close. **A wick reaching `y = 0` means the week's low
+   touched SMA20; a body straddling `0` means the close crossed it.** That is the whole
+   point of the layer. Colours follow CN 涨红 / 跌绿 (U6) via `--ath-price-up` /
+   `--ath-price-down`.
+2. **SMA20 line** — the `y = 0` reference promoted from a faint guide to a first-class
+   cyan line (`--ath-sma20`), so it reads as a moving average rather than a gridline.
+3. **SMA50 line** — a real curve at `(SMA50 − SMA20) / ATR` (violet, `--ath-sma50`),
+   derived deterministically from the case path; the existing SMA50 zone band joins the
+   same toggle group.
+
+All three are **ON by default**. The toggle helper is **one control per screen, global
+across every frame on that screen** — partial toggling (live card off, ghosts on) would
+break the §6.4 comparison the canvas exists for.
+
+### 28.4 Honesty and anti-look-ahead
+
+- Bars are drawn **only for observed weeks**. The future stays a dashed ghost **line** —
+  no fabricated future bars (I2). Nothing about the match changes.
+- Bars are **fixture-derived** from the same deterministic case path, not live data; the
+  `IDEATION FIXTURE` bar stays on every canvas (G8). The derivation is stated in the spec.
+- No SVG `<text>`, no numbers, no dollar values, no new axis. The HTML axis-label legend
+  and the toggle chips carry the meaning (G5).
+
+### 28.5 Explicitly NOT done
+
+- **No switch to price-space candles.** Case frames stay normalised so the live case and
+  all ten ghost cards remain directly comparable across symbols (§6.4 / I5). A price-space
+  chart already exists where it belongs — screen B's 2y weekly hero (`weekly()`).
+- No change to `TOTAL`, `GEO`, `DOMAIN`, `viewBox`, ATR normalisation, the week ruler
+  (§27), zipper, T0, ghost constants, or the sub-phase bands' meaning.
+- No new framework, build step, dependency, animation, or realtime behaviour; no
+  production code; §24 status and S1–S6 gates untouched; canvases 01–14 and
+  `console.css` / `athena.js` / `tokens.css` unchanged; `.cursor/` and
+  `docs/partnerships/` excluded.
+
+### 28.6 Delivery mechanics
+
+`frame()` always emits all three layers with distinct classes (`sma-bars`, `sma-sma20`,
+`sma-sma50`); visibility is CSS-driven (`body.hide-bars|hide-sma20|hide-sma50`), so a
+toggle affects every frame on the screen — including dynamically re-rendered ghost cards
+and `Athena.panel` bodies — with no re-render and no per-frame state. `AthenaSMA.initLayers()`
+wires the chips and is guarded by `typeof document !== "undefined"` so the Node/vm guard
+harness still runs `sma.js` headlessly. Canonical sources stay `design/shared/sma.js` +
+`design/shared/sma.css`; `python3 design/shared/inline_assets.py` regenerates the six
+inline snapshots. New `test_sma_frame_layers.py` measures emitted SVG through the Node/vm
+harness and carries mutation traps (drop bars, drop SMA20/SMA50, break the
+observed-only rule, break the toggle wiring → the guard must fail, with byte-identical
+restore of any on-disk mutation).
+
+### 28.7 Rollback
+
+`git revert <sha>` removes §28, the three layers' CSS/JS, the layer helper markup, the six
+regenerated snapshots, the spec/README notes, the test and the ledger rows. **No migration,
+no code, no data, no runtime state.** S1+ baseline remains `s0/zero-strategy-baseline`
+(`5b1546a`).
+
+### 28.8 Verification
+
+Measured at the end of `C-20261130-5` (full detail in `logs/2026-11-30.md`):
+
+| Check | Result |
+| --- | --- |
+| `inline_assets.py --check` before regeneration | `6/6 DRIFT · exit 1` — drift guard fires as designed, not a defect |
+| `inline_assets.py` regeneration | `6/6 inlined · digest 5023f22db8284952 → 75cc95a23a1ab225` |
+| `inline_assets.py --check` after regeneration | `6/6 OK · VERIFIED: 6 canvases` |
+| `node --check design/shared/sma.js` | OK — including the DOM-guarded `initLayers()` |
+| Node/vm harness `frame()` | 7 observed weeks → 7 wicks + 7 bodies, 0 future bars; SMA20 at `y1=y2=56.3`, `x 26.0→292.0`, `non-scaling-stroke`; SMA50 path 7 points / 6 `L` segments, `y 83.1–87.5`, entirely below the zero line and inside the domain; bars drawn before `sma-area` / `sma-observed` / `sma-ghost`; zero SVG `<text>`, zero `$` |
+| Node/vm harness `spark()` | 6 wicks + 6 bodies + SMA20 + SMA50 — no per-card opt-out, identical axes hold |
+| `test_sma_frame_layers.py` | 33/33 OK (7 bars + 6 line/domain + 5 toggle + 1 spark + 7 helper + 7 mutation traps) |
+| Full suite (`.venv/bin/python -m unittest discover -s apps/orchestrator/tests -p "test_*.py"`) | **1107/1107 OK (skipped=1)** — 1074 + 33; no regression in `test_sma_standalone` (13) or `test_sma_week_ruler` (19) |
+| Isolated single-file roots over `file://`, headless Chrome | 6/6 PNG; A/B/C/D show all three layers plus a legible helper; E/F fully styled with no dead control |
+| Interactive check (screen D overlay, injected click) | All ON: both panel frames show red/green bars + cyan SMA20 + violet SMA50. After clicking WEEK BARS: bars disappear on **both** frames and the background cards, SMA20/SMA50 remain, chip becomes un-pressed (dim empty box) — one class on `<body>` governs everything |
+| `node scripts/check-changelog.mjs` | 153/153 (index ↔ log closed both ways) |
+| `git diff --check` | clean |
+| Production code / routes / Iris nodes / SSE / migrations / tables / IBKR / token edits / engine restart | 0 / 0 / 0 / 0 / 0 / 0 / 0 / 0 |
+
+`.cursor/` and `docs/partnerships/` remain excluded. §24 stays `CONSOLIDATED, NOT APPROVED`;
+this batch is a design-fixture refinement and does **not** authorise S1 implementation.

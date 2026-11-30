@@ -30,3 +30,12 @@ No stored frame images; no silent reweighting; no percentage entry likelihood; n
 
 ## Fixtures
 `AthenaSMA.fixtures.library` enriched with deterministic hill / narrative / touch labels. Drift numbers are illustrative.
+
+## Case-frame layers (§28 / R2, `C-20261130-5`)
+Library case thumbnails and the overlay frames now carry three layers from
+`AthenaSMA.frame()` — weekly OHLC bars (red 涨 / green 跌), a first-class cyan SMA20 line at
+`y = 0`, and a violet SMA50 curve — all in the same canonical ATR space. The **all frames**
+helper lives *inside* the overlay panel because that is where the frames are;
+`AthenaSMA.initLayers(panel)` wires it, and visibility is a `body.hide-*` class so the state
+survives closing and reopening the panel. Bars cover observed weeks only; future stays a
+dashed ghost (I2). No stored frame images, no price-space candles, no SVG text.
