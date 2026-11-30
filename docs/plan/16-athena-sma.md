@@ -1663,3 +1663,91 @@ duplicate `WATCH_ONLY` badge.
 rows; the canvases fall back to the §25 relative-asset form (correct in the full `design/` tree,
 broken in isolated artifact-card roots). **No migration, no code, no data, no runtime state.**
 S1+ rollback baseline remains the annotated tag `s0/zero-strategy-baseline` (`5b1546a`).
+
+---
+
+## 27. Per-week frame ruler (2026-11-30, `C-20261130-4`)
+
+> **Status: DESIGN DECISION RECORDED — implementation follows this section.**
+> Design-fixture refinement only. §24 remains `CONSOLIDATED, NOT APPROVED`, §12 S1–S6
+> gates unchanged, **zero production code / routes / Iris / SSE / migrations / tables /
+> IBKR calls / settings fields / engine restart**. §23 stays reserved for S1.
+
+### 27.1 Operator request
+
+> "On the grid frames, I want to see vertical faint lines for each week frame so its a
+> bit more intuitive to compare how many frames (weeks) have progressed."
+
+"Grid frames" = the frame cards in the screen-C comparison grid (and every other
+`AthenaSMA.frame()` consumer: B path reading, C live / Top-10 ghosts / full-path overlay,
+D case cards / overlay, A cockpit sparklines). A frame slot is one week of the case path.
+
+### 27.2 Ruling R1 — one hairline per week slot, on every frame
+
+- `frame()` emits **one vertical line at each of the 24 fixed frame slots** (`TOTAL = 24`,
+  `x(i)`), spanning the plot area `y = padT … h − padB`, drawn **behind** all shapes
+  (before horizontal grid, SMA20 guide, SMA50 band, sub-phase bands, observed, ghost,
+  T0, zipper).
+- **Faint**: dark slate `#1b2430`, `stroke-width: 1`, `vector-effect="non-scaling-stroke"`
+  so it stays a 1px hairline even when the 300-unit viewBox is stretched to a wide card.
+  It never competes with the solid observed path or the dashed ghost (P0 shape-first).
+- **Counting aid (R1a)**: every 4th slot (`i % 4 === 0`) is a marginally stronger
+  `#2b3746` line — a 4-week "major" so week progress can be counted in groups of four
+  without adding any numbers. Still faint; this is a ruler, not a data series.
+- **Identical on every frame**: no per-card opt-out. Live and all ten ghost cards must
+  share the *same* ruler, otherwise the §6.4 / §25.3 identical-axes comparison breaks —
+  the exact invariant this feature exists to serve. `spark()` inherits it via `frame()`.
+
+### 27.3 Explicitly NOT done
+
+- **No SVG `<text>` / no numeric week labels.** §24.7 / §25.3 forbid SVG text (it scales
+  with the viewBox); the HTML `.sma-axislabels` legend carries one new neutral entry
+  (`│ 1 line = 1 week · brighter = 4 weeks`) instead. No numbers are added to the chart.
+- No change to `TOTAL`, `GEO`, `DOMAIN`, `viewBox`, the ATR-relative domain, the ATR
+  normalisation, the zipper, T0, ghost constants, or any colour semantics.
+- No new framework, build step, dependency, animation, or realtime behaviour. The ruler
+  is static geometry — **no look-ahead**, no state change, no data encoded.
+- `weekly()` (2y bar chart, 64 bars) and `fan()` are untouched: their bars / labels
+  already mark weeks; a 64-line ruler would be noise.
+- Canvases 01–14, hub, `console.css`, `athena.js`, `tokens.css` unchanged. `.cursor/` and
+  `docs/partnerships/` excluded. §24 status and S1–S6 gates untouched.
+
+### 27.4 Delivery mechanics
+
+Canonical sources of truth stay `design/shared/sma.js` + `design/shared/sma.css`.
+After editing them, `python3 design/shared/inline_assets.py` regenerates the six inline
+snapshots (new digest); `--check` and `test_sma_standalone.py` guard against drift.
+A new `test_sma_week_ruler.py` counts the emitted lines through a Node/`vm` harness and
+carries mutation traps (break the loop, break the 4-week cadence, drop non-scaling-stroke
+→ the guard must fail, with byte-identical restore of any on-disk mutation).
+
+### 27.5 Rollback
+
+`git revert <sha>` removes §27, the ruler CSS/JS, the six regenerated snapshots, the
+legend entries, spec/README notes, the test and the ledger rows. **No migration, no code,
+no data, no runtime state.** S1+ baseline remains `s0/zero-strategy-baseline` (`5b1546a`).
+
+### 27.6 Verification
+
+```
+generator --check (before regeneration)              6/6 DRIFT · exit 1   [drift guard fired]
+generator regenerate                                 6/6 inlined · new digest 5023f22db8284952
+generator --check (after)                            6/6 OK · VERIFIED: 6 canvases
+Node/vm harness: frame()                             24 week lines, majors at 0/4/8/12/16/20,
+                                                    non-scaling-stroke, x 26.0→292.0 uniform pitch
+Node/vm harness: spark()                             24 lines, byte-identical to frame() [no opt-out]
+week-ruler guard (test_sma_week_ruler.py)            19/19 OK (7 geometry, 2 CSS, 3 snapshot,
+                                                    6 mutation traps incl. on-disk byte-identical restore)
+isolated single-file root, file:// headless Chrome   6/6 PNG produced
+visual review                                       C live frame + Top-10 ghost cards: faint, countable,
+                                                    shape dominant; D case cards, B path reading,
+                                                    A cockpit sparklines all clean; E / F byte-identical
+                                                    to pre-change renders (no regression)
+unittest discover -p "test_*.py"                  1074/1074 OK (skipped=1)  [1055 + 19]
+node scripts/check-changelog.mjs                  152/152
+git diff --check                                  clean
+production code / routes / Iris / SSE / migrations/tables / IBKR calls   0 / 0 / 0 / 0 / 0 / 0
+```
+
+**Ruling R1 delivered.** §24 status remains `CONSOLIDATED, NOT APPROVED`; S1–S6 gates
+unchanged; no implementation authorised by this batch.

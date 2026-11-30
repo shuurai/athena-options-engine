@@ -11,7 +11,7 @@
 - **Week-to-date PREVIEW bar**: hollow / dashed, explicitly labelled `WTD PREVIEW — NOT A COMPLETED WEEK`, plus a persistent `PREVIEW NEVER CHANGES STATE` statement.
 - Entry likelihood is a **qualitative band** (`SETUP FORMING` / `WATCH` / `TRIGGERED`) with driving reason codes beside it — **never a fabricated percentage**. "why no percentage?" panel explains this.
 - `adjustment_basis` (`ADJUSTED_LAST · close scaling`), weekly bar count / source, and the ET/ISO time anchor are visible as key/value rows.
-- Path-reading card with a normalized shape frame and first-class sub-phase tags (`HILL_ABOVE_SMA20`, `FIRST_RETEST`, `SECOND_RALLY`), plus the P0 statement: shape resemblance, not a numeric verdict on a level.
+- Path-reading card with a normalized shape frame and first-class sub-phase tags (`HILL_ABOVE_SMA20`, `FIRST_RETEST`, `SECOND_RALLY`), plus the P0 statement: shape resemblance, not a numeric verdict on a level. The frame carries the per-week vertical ruler (§27 / R1) with an HTML legend entry `1 line = 1 week · brighter = 4 weeks`; the 2y weekly bar chart is intentionally **not** gridded (64 bars would be noise).
 - G6 note: ISO weeks anchored to ET sessions, stored **Monday 00:00 UTC**, never a Sunday or local-time week start.
 
 ## Interactions

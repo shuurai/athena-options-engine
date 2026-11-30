@@ -9,7 +9,7 @@
 - Fixture honesty bar; chips: `34 COMPLETED`, `GATE 50 NOT MET`, `FRAME FILM ON DEMAND`.
 - **Cold-start first-class state** (G9 / U4 / D5 / A1): both gates visible — `34 / 50` similarity gate and `34 / 100` Tier-4 activation gate — with the ruling that cold start is solved by **finding more suitable stocks, never by lowering the gate**.
 - **Facets** for all label families in §2.3: Path, Duration, Hill, Environment, Narrative, Touch style. Multi-select with **counts per facet**; OR within a family, AND across families. "clear all" is always available.
-- Case cards in a 2-column grid: id + symbol, an on-demand frame film (solid observed + dashed future), path tag, outcome tag, and metadata (date, duration, environment, hill, touch, `ADJUSTED_LAST`). **No PNG hoarding** — frames are rendered from stored parameters by `AthenaSMA.frame()`.
+- Case cards in a 2-column grid: id + symbol, an on-demand frame film (solid observed + dashed future), the shared **per-week vertical ruler** (§27 / R1), path tag, outcome tag, and metadata (date, duration, environment, hill, touch, `ADJUSTED_LAST`). **No PNG hoarding** — frames are rendered from stored parameters by `AthenaSMA.frame()`.
 - **Compare / overlay**: tick 2+ cases → `Athena.panel` renders each on the **same normalized axis** (canonical viewBox + ATR-relative domain), with a note that no dollar amounts appear on the axis (I5).
 - **Weekly report view** with conditional-stat drift (median R per path family, 2024 → 2026). G10 working default: one weekly-report screen plus a digest notification, no new channel. Drift is reported descriptively; it never silently reweights the similarity match.
 

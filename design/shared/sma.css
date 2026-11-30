@@ -98,6 +98,13 @@
 .sma-chart svg { display: block; width: 100%; height: auto; }
 .sma-axis { font: 9px var(--font-mono); fill: var(--site-text-4); }
 .sma-grid { stroke: #1a212b; stroke-width: 1; }
+/* per-week frame ruler (§27 / R1): faint vertical hairlines, one per week slot.
+   Drawn behind all shapes; never competes with the solid observed path. Every
+   4th is a marginally stronger "major" for counting weeks in groups of four.
+   stroke-width is kept at 1px by vector-effect="non-scaling-stroke" in the SVG
+   (the 300-unit viewBox is stretched with preserveAspectRatio="none"). */
+.sma-week { stroke: #1b2430; stroke-width: 1; }
+.sma-week-major { stroke: #2b3746; }
 .sma-guide { stroke: var(--ath-sma20); stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; }
 .sma-guide.sma50 { stroke: var(--ath-sma50); opacity: .45; }
 .sma-observed { fill: none; stroke: var(--ath-observed); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
@@ -122,6 +129,7 @@
 .sma-axislabels .a-zero { color: var(--ath-sma20); }
 .sma-axislabels .a-zone { color: #c4b5fd; }
 .sma-axislabels .a-t0 { color: var(--ath-trigger); }
+.sma-axislabels .a-week { color: var(--site-text-3); }
 
 /* ---- ghost legend (U3 / I2) ------------------------------------------- */
 .sma-legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 10.5px var(--font-mono); color: var(--site-text-3); }

@@ -62,6 +62,18 @@
     // scale them up with the 300-unit viewBox on a wide card.
     var s = '<svg viewBox="0 0 ' + GEO.w + " " + GEO.h + '" class="sma-svg" preserveAspectRatio="none" role="img" aria-label="normalised case shape">';
 
+    // per-week frame ruler (§27 / R1): one faint hairline per week slot, drawn
+    // BEHIND every shape. Identical on all frames so live and ghost cards stay
+    // comparable — you can count how many weeks have progressed. Every 4th is a
+    // marginally stronger "major" for counting in groups of four (R1a). No SVG
+    // <text>, no numbers, no data encoded; the legend lives in HTML.
+    for (var wi = 0; wi < TOTAL; wi++) {
+      s += '<line class="sma-week' + (wi % 4 === 0 ? " sma-week-major" : "") +
+        '" vector-effect="non-scaling-stroke" x1="' + x(wi).toFixed(1) +
+        '" y1="' + GEO.padT + '" x2="' + x(wi).toFixed(1) +
+        '" y2="' + (GEO.h - GEO.padB) + '"/>';
+    }
+
     // grid
     [3, 1, -1].forEach(function (v) {
       s += '<line class="sma-grid" x1="' + GEO.padL + '" y1="' + y(v).toFixed(1) +

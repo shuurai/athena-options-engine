@@ -22,7 +22,7 @@
 `NO_OPEN_CASES` is a **first-class designed state** (G9 / U4), not a blank grid: last daily-run timestamp, next after-close run, and an explicit note that IDLE symbols live on screen E.
 
 ## Invariants honoured
-I1 honest states · I4 shape first · I6 animation on real SSE/Iris events only (there is **no idle motion** in this canvas) · I7 confidence shown · I14 realtime fabric retained.
+I1 honest states · I4 shape first · I6 animation on real SSE/Iris events only (there is **no idle motion** in this canvas) · I7 confidence shown · I14 realtime fabric retained. Cockpit sparklines inherit the per-week vertical ruler from `AthenaSMA.frame()` (§27 / R1), so week progress reads the same here as on the comparison canvas.
 
 ## Deliberately absent
 No IVR / DTE / option-chain / wheel / advisor / Strategy 1–3 language; no "SMA50 must break" pass/fail badge; no fabricated value; no autoplay animation; no mobile layout (G7, desktop-first this round).

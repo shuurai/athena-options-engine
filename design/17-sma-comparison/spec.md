@@ -16,7 +16,7 @@
 - Click a library card → `Athena.panel` with the case's **full path**, outcome stats, and a link to screen D.
 
 ## The identical-axes invariant (§6.4 / G3)
-Every frame — live and all ten ghost cards — renders on one canonical `viewBox="0 0 300 110"`, one fixed ATR-relative domain (`−2.6 … +3.2`), and one fixed 24-frame window. Ghost is `stroke-dasharray: 5 4` at `opacity: .35`, frozen in `sma.css`. A vertical "zipper" at case-day `N` marks where the library future begins. **No dollar amounts** appear on comparison axes (I5).
+Every frame — live and all ten ghost cards — renders on one canonical `viewBox="0 0 300 110"`, one fixed ATR-relative domain (`−2.6 … +3.2`), and one fixed 24-frame window. Every frame also carries the **same per-week vertical ruler** (§27 / R1): 24 faint hairlines, one per week slot, with every 4th marginally brighter for counting in groups of four. It is drawn behind all shapes, carries no numbers or SVG text, and is explained once in the HTML axis-label legend. Ghost is `stroke-dasharray: 5 4` at `opacity: .35`, frozen in `sma.css`. A vertical "zipper" at case-day `N` marks where the library future begins. **No dollar amounts** appear on comparison axes (I5).
 
 ## Honest states
 - `INSUFFICIENT_LIBRARY` (cold start, D5): below 50 completed cases the canvas shows progress toward both the 50-case similarity gate and the Tier-4 100-case gate, with **no fabricated Top-10, no ghost futures, no confidence**. Switchable with `library ready` so both states are reviewable.
