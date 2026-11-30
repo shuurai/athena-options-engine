@@ -37,7 +37,7 @@
 | 分支 | `strategy/sma20-sma50-crossover` |
 | 回滚基线 | annotated tag `s0/zero-strategy-baseline`（`5b1546a`）；本地 / 远端 / tag 三者一致 |
 | 排除项 | `.cursor/`、`docs/partnerships/` 不进入任何 commit |
-| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）；**§25 round-1 mocks（六屏 A–F，canvases 15–20）已按操作者「先画一轮 mocks」指示以设计夹具形式交付**（`C-20261130-2`）—— mocks 是实现前的可视化审阅物，**不构成 §24 批准、不授权任何实现**；S0–S6 固定顺序不变 |
+| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）；**§25 round-1 mocks（六屏 A–F，canvases 15–20）已按操作者「先画一轮 mocks」指示以设计夹具形式交付**（`C-20261130-2`）；**§26 已修复六屏在独立预览根下的渲染**（`C-20261130-3`，内联快照 + 独立根 6/6 渲染验证）—— mocks 是实现前的可视化审阅物，**不构成 §24 批准、不授权任何实现**；S0–S6 固定顺序不变 |
 
 ---
 
@@ -58,6 +58,7 @@
 | **S1 契约**：调研、规划缺口、冻结边界、R1–R10、债务逐项处置、验证门、批准门 | **§22** |
 | **关键 UX 需求契约**：6 个新关键屏幕、shape-first 原则、跨屏不变量、诚实状态、动效契约、设计系统贴合、10 项规划缺口、U1–U8 裁定、批准门 | **§24**（`C-20261130-1`，pre-mock，`CONSOLIDATED, NOT APPROVED`） |
 | **Round-1 UX mocks 交付记录**：六屏 A–F、共享原语、identical-axes 不变量、诚实状态、明确不做、验证与回滚 | **§25**（`C-20261130-2`，design ideation fixtures，非实现） |
+| **独立渲染修复**：artifact-card 隔离根导致外链 404 的根因、内联快照生成器、mutation traps、独立根 6/6 渲染验证 | **§26**（`C-20261130-3`，仅修复渲染，不改任何 UX 裁定） |
 | 零策略基座保留项（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 plumbing） | §1.4 / §16.3 |
 | 债务登记（8 orphan 表 + 7 项代码债，逐项处置） | §21.1 / §22.5 |
 

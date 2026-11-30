@@ -1549,3 +1549,117 @@ visual defects found & fixed                       oversized SVG frame labels �
 `git revert <sha>` removes canvases 15–20, `sma.css`, `sma.js`, the additive tokens and the
 hub / README / ledger rows; **no migration, no code, no data**. S1+ rollback baseline remains the
 annotated tag `s0/zero-strategy-baseline` (`5b1546a`).
+
+---
+
+## 26. Standalone rendering repair for round-1 mocks (2026-11-30, `C-20261130-3`)
+
+> **Status: DELIVERED — design fixtures only.** This batch repairs **how the six round-1 mocks
+> render**. It changes no UX decision: §24 remains `CONSOLIDATED, NOT APPROVED`, §12 S1–S6 gates
+> are untouched, and **zero production code, routes, Iris nodes/edges, SSE channels, migrations,
+> tables, IBKR calls, settings fields or engine restart** were introduced. §23 stays reserved for
+> the S1 implementation delivery record (§22.8).
+
+### 26.1 Operator-reported defect and root cause
+
+Operator report: *"Your screens are not rendering nicely. In a mess please load them properly"*.
+The §25.5 headless-Chrome check rendered canvases from the **full `design/` tree**, where
+relative assets resolve — so the defect was invisible to that check.
+
+WorkBuddy's artifact-card preview serves each HTML file in an **isolated root containing only
+that `index.html`**. Canvases 15–20 referenced `../shared/console.css`, `../shared/sma.css`,
+`../shared/athena.js` and `../shared/sma.js`; `console.css` additionally performed
+`@import url("../tokens/tokens.css")` and `background: url("../logo/03-strangle.svg")`. In an
+isolated root all six resolve to nothing, so the pages came up **unstyled, with no SVG charts**.
+The hub `design/index.html` was unaffected because its CSS is already inline — which is why only
+the six screens looked broken.
+
+**Lesson:** a render check is only as good as the root it runs from. Fixture honesty (G8) now
+extends to *delivery* honesty: a mock must render from the root the operator actually opens.
+This is the §24.8 G8 working default made concrete, not a new product decision.
+
+### 26.2 Fix — verified inline snapshot, canonical sources unchanged
+
+New generator `design/shared/inline_assets.py` writes a **verified inline snapshot** of the
+canonical shared assets into each of the six `index.html` files:
+
+- Sources of truth remain `design/tokens/tokens.css`, `design/shared/console.css`,
+  `design/shared/sma.css`, `design/shared/athena.js`, `design/shared/sma.js` and
+  `design/logo/03-strangle.svg`. **None is edited by this batch.**
+- `tokens.css` is inlined first, then `console.css` with its `@import` stripped, then `sma.css`.
+- The logo URL becomes a `data:image/svg+xml;base64,…` URI, so no external file is needed.
+- `athena.js` + `sma.js` are inlined as two `<script>` blocks. The generator refuses to inline
+  any blob containing `</style` or `</script` (fail-closed, not silent corruption).
+- Each region is bracketed by `SMA-INLINE-CSS:BEGIN/END` and `SMA-INLINE-JS:BEGIN/END`
+  markers carrying a 16-char SHA-256 digest over all six canonical assets —
+  `81cd7d94f1e6c195` at delivery. Changing any canonical asset changes the digest and
+  `--check` rejects the stale snapshot.
+
+```
+python3 design/shared/inline_assets.py            # regenerate snapshots
+python3 design/shared/inline_assets.py --check   # verify, no writes
+```
+
+Viewing needs **no build step and no dependency**: each canvas is now self-contained and renders
+from an isolated card root, `file://`, or a static server. Canvases 01–14 and the hub keep their
+existing relative-asset pattern and are untouched.
+
+### 26.3 Guards and mutation traps
+
+`apps/orchestrator/tests/test_sma_standalone.py` (+13 tests) pins the invariant, following the
+standing 2026-09-29 rule that **every new check gets a mutation test**:
+
+- all six canvases exist; **zero** `href="../shared/`, `src="../shared/`, `@import`, or
+  `url("../logo/` remain;
+- both inline marker pairs appear **exactly once** per canvas;
+- tokens (`--ath-price-up`), console (`--site-canvas:`), SMA CSS (`.sma-ghost`), both globals
+  (`window.Athena` / `window.AthenaSMA`) and the base64 logo are present;
+- `python3 design/shared/inline_assets.py --check` returns 0 and `VERIFIED: 6 canvases`.
+
+Mutation traps prove each guard **fails when broken**: reintroducing a CSS link, reintroducing a
+`<script src>`, deleting either inline region, duplicating a marker, or staling the digest all
+make `verify()` return false. One end-to-end trap mutates a real canvas on disk, asserts
+`--check` exits non-zero with `DRIFT`, then restores the file **byte-identically**.
+
+### 26.4 Verification (the root that actually failed)
+
+Six temporary isolated roots were built, **each containing exactly one `index.html`** and no
+`shared/`, `tokens/` or `logo/` directory. Headless Chrome rendered each from `file://`.
+
+```
+generator --check                                  6/6 OK · VERIFIED: 6 canvases · digest 81cd7d94f1e6c195
+isolated single-file root, file:// (6 canvases)    6/6 PNG produced (130,840 … 273,617 bytes)
+visual review of the isolated renders              6/6 fully styled: sidebar, cards, SVG charts,
+                                                   dashed ghost futures, legible HTML axis labels
+                                                   A cockpit / B current week / C ghost-car /
+                                                   D library / E universe / F trade request
+right-edge glyph on B                             intentional hollow + dashed WTD PREVIEW bar (I3),
+                                                   confirmed by 4x zoom — not clipped text
+unittest discover -p "test_*.py"                  1055/1055 OK (skipped=1)  [1042 + 13]
+node scripts/check-changelog.mjs                  151/151
+git diff --check                                  clean
+production code / routes / Iris / SSE / migrations/tables / IBKR calls   0 / 0 / 0 / 0 / 0 / 0
+```
+
+The pre-existing §25 visual fixes hold under the new root: `frame()` still emits **no SVG
+`<text>`** (HTML `.sma-axislabels`), the weekly `PREVIEW` label is complete, and screen E has no
+duplicate `WATCH_ONLY` badge.
+
+### 26.5 What this batch does NOT do
+
+- No change to §24 status, U1–U8 rulings, I1–I14 invariants, or §12 S1–S6 gates. **No
+  implementation is authorised by this repair.**
+- No production code, routes, Iris nodes/edges, SSE channels, migrations, tables, IBKR calls,
+  settings fields, token edits, or engine restart.
+- Canvases 01–14, `design/index.html`, `console.css`, `athena.js`, `sma.css`, `sma.js`,
+  `tokens.css` and the logo are **not modified** — only the six canvas `index.html` files gain
+  inline regions. `.cursor/` and `docs/partnerships/` stay excluded from the commit.
+- No new framework, build step, dependency, or runtime fetch. Nothing auto-starts.
+
+### 26.6 Rollback
+
+`git revert <sha>` removes `design/shared/inline_assets.py`,
+`apps/orchestrator/tests/test_sma_standalone.py`, the six inline regions and the ledger/pointer
+rows; the canvases fall back to the §25 relative-asset form (correct in the full `design/` tree,
+broken in isolated artifact-card roots). **No migration, no code, no data, no runtime state.**
+S1+ rollback baseline remains the annotated tag `s0/zero-strategy-baseline` (`5b1546a`).
