@@ -1,0 +1,32 @@
+# 16 · Current-week analysis & entry likelihood (B)
+
+**Authority:** [`docs/plan/16-athena-sma.md` §24](../../docs/plan/16-athena-sma.md) — screen B, P0. Round-1 mock, `C-20261130-2`. **Ideation fixture — not live account data.**
+
+## Job to be done
+"Where is this symbol in its weekly hill / retest, and is a case likely to open?" The 2-year adjusted weekly path is the hero, not the numeric distance to a line.
+
+## Structure & copy
+- Fixture honesty bar; symbol selector (NVDA / CRWD / SMCI) and fixture-state selector.
+- **2y adjusted weekly chart**: weekly bars with SMA20 / SMA50 lines and the SMA50 zone band; the hill and retest path are visible. Up bars are **red**, down bars **green** (CN convention, U6) with a colormap legend.
+- **Week-to-date PREVIEW bar**: hollow / dashed, explicitly labelled `WTD PREVIEW — NOT A COMPLETED WEEK`, plus a persistent `PREVIEW NEVER CHANGES STATE` statement.
+- Entry likelihood is a **qualitative band** (`SETUP FORMING` / `WATCH` / `TRIGGERED`) with driving reason codes beside it — **never a fabricated percentage**. "why no percentage?" panel explains this.
+- `adjustment_basis` (`ADJUSTED_LAST · close scaling`), weekly bar count / source, and the ET/ISO time anchor are visible as key/value rows.
+- Path-reading card with a normalized shape frame and first-class sub-phase tags (`HILL_ABOVE_SMA20`, `FIRST_RETEST`, `SECOND_RALLY`), plus the P0 statement: shape resemblance, not a numeric verdict on a level.
+- G6 note: ISO weeks anchored to ET sessions, stored **Monday 00:00 UTC**, never a Sunday or local-time week start.
+
+## Interactions
+- Symbol selector re-renders the weekly series from a shifted fixture.
+- Fixture-state selector switches between healthy and four explicit data states.
+- Three `Athena.panel` explainers (band, shape, explicit states) and one toast.
+
+## Honest states (§22 R2–R3, I1)
+`HISTORY_SHORT`, `ADJUSTMENT_UNAVAILABLE`, `DATA_MISMATCH`, `NO_DATA` are **named, first-class states** with the reason and last successful run. When data is untrustworthy, **no chart and no entry band are rendered** — `adjustment_unavailable` implies `no_data`; raw `TRADES` prices are never disguised as adjusted. Symbols are never silently dropped.
+
+## Invariants honoured
+I1 honest states · I3 preview discipline · I4 shape first · I5 normalized comparison / no dollar axes on the case frame · I6 no fake motion · I7 confidence shown · I13 single strategy.
+
+## Deliberately absent
+No week-to-date value presented as a completed-week fact; no state transition triggered by preview; no "SMA50 must break" badge; no probability percentage; no legacy strategy surface; no mobile layout (G7).
+
+## Fixtures
+`AthenaSMA.fixtures.weekly` (64 weekly bars + preview) and `AthenaSMA.fixtures.cases` shapes. Reason codes are illustrative.

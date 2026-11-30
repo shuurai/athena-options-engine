@@ -54,6 +54,21 @@
   --ath-halt: #f7931a;
   --ath-violet: #a78bfa;
 
+  /* Athena SMA · round-1 mocks (additive, C-20261130-2; booklet 16 §24 U6).
+     Existing --ath-up/--ath-down are UNTOUCHED (US convention, used by 01-14).
+     Price direction for a Chinese-user console follows 涨红跌绿. Strategy P&L
+     gets its own palette so "down" is never both "green = price fell" and
+     "green = we made money". No existing token is edited or removed. */
+  --ath-price-up: #ea3943;      /* 涨 · red  */
+  --ath-price-down: #16c784;    /* 跌 · green */
+  --ath-pnl-gain: #a78bfa;      /* strategy P&L · violet (distinct from price) */
+  --ath-pnl-loss: #f7931a;      /* strategy P&L · amber  (distinct from price) */
+  --ath-observed: #6b96f2;      /* live case · solid observed path */
+  --ath-ghost: #9aa5b1;         /* library future · dashed, 35% opacity */
+  --ath-sma20: #22d3ee;
+  --ath-sma50: #a78bfa;
+  --ath-trigger: #f7931a;
+
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
 

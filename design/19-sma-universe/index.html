@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena SMA · E · Universe</title>
+<link rel="stylesheet" href="../shared/console.css">
+<link rel="stylesheet" href="../shared/sma.css">
+<style>
+  .scope-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .scope-bar .lb { font: 10px var(--font-mono); color: var(--site-text-4); text-transform: uppercase; letter-spacing: .06em; }
+  .fopt {
+    padding: 4px 9px; font: 10px var(--font-mono); cursor: pointer;
+    border: 1px solid var(--site-border); background: var(--site-surface-2); color: var(--site-text-3); transition: .12s;
+  }
+  .fopt:hover { border-color: var(--site-primary); color: var(--site-primary); }
+  .fopt.on { background: #101c33; border-color: var(--site-primary); color: #93c5fd; }
+  .verdict-yes { color: #4ade80; font-weight: 700; }
+  .verdict-no { color: #f87171; font-weight: 700; }
+  .unk { color: var(--site-text-4); font-style: italic; }
+  .gate-note { font: 10px var(--font-mono); color: var(--site-text-4); line-height: 1.7; }
+  .filter-banner { display: none; margin-bottom: 12px; }
+</style>
+</head>
+<body class="console">
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><div class="mark">A</div><div><b>Athena</b><span>sma-weekly-v1</span></div></div>
+    <a href="../01-cockpit-overview/index.html">Ops home</a>
+    <div class="nav-group">SMA workspace</div>
+    <a class="sma-link" href="../15-sma-cockpit/index.html">A · Cockpit</a>
+    <a class="sma-link" href="../16-sma-current-week/index.html">B · Current week</a>
+    <a class="sma-link" href="../17-sma-comparison/index.html">C · Comparison</a>
+    <a class="sma-link" href="../18-sma-library/index.html">D · Case library</a>
+    <a class="sma-link active" href="./index.html">E · Universe</a>
+    <a class="sma-link" href="../20-sma-trade-request/index.html">F · Trade request</a>
+    <div class="foot">EXTENDS /UNIVERSE<br>NO NEW ROUTE IN S1 · R9</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Universe &amp; verdicts <span style="font:11px var(--font-mono);color:var(--site-text-4);font-weight:400">E · suitability</span></h1>
+        <p>Which symbols fit <code>sma-weekly-v1</code> today, and why not the others. Every symbol stays visible with its tier, scope, verdict and reason codes — unsuitable rows are never silently filtered out.</p>
+      </div>
+      <div class="chips">
+        <span class="chip info"><span class="dot"></span>12 SYMBOLS SHOWN</span>
+        <span class="chip ok"><span class="dot"></span>4 SUITABLE</span>
+        <span class="chip warn"><span class="dot"></span>T4 WATCH_ONLY</span>
+      </div>
+    </div>
+
+    <div class="sma-fixture">
+      <span class="fx-dot"></span>
+      <b>IDEATION FIXTURE</b> — not live account data · no engine calls · booklet 16 §24
+      <span class="fx-rule">Extends the existing /universe route · §22.3 / R9</span>
+    </div>
+
+    <div class="sma-gate">NO NEW ROUTE IN S1 — this screen extends the existing /universe verdict display. Tier / scope / verdict / reason codes are read-only in this mock; the live gate is the mechanical source of truth.</div>
+
+    <div class="scope-bar">
+      <span class="lb">Scope filter</span>
+      <span class="fopt on" data-scope="all">all · 12</span>
+      <span class="fopt" data-scope="active">active · 5</span>
+      <span class="fopt" data-scope="watch_only">watch_only · 6</span>
+      <span class="fopt" data-scope="optional">optional · 1</span>
+      <span style="margin-left:auto;font:10px var(--font-mono);color:var(--site-text-4)" id="shownNote">0 unsuitable rows hidden</span>
+    </div>
+    <div class="banner filter-banner" id="filterBanner"><b>Filter is explicit, never silent.</b> <span id="hiddenNote"></span> Unsuitable symbols still exist in the pool and keep their reason codes — clear the filter to see them again.</div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h2>Hard filters · mechanically enforced <span class="more" id="gateMore">the four gates</span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="tag blue">ADV ≥ $40M</span>
+        <span class="tag blue">IBKR short locate + borrow fee &lt; 3% annualized</span>
+        <span class="tag blue">no earnings within 5 trading days</span>
+        <span class="tag blue">weekly SMA20 &gt; SMA50 AND SMA20 slope(3w) &gt; 0</span>
+      </div>
+      <div class="gate-note" style="margin-top:10px">Operator caution list <b style="color:var(--site-text-2)">SMTC · SITM · MSTR · CRWV · NBIS · BMNR</b> appears as <code>below_sma50</code> / watch. It is enforced <b>mechanically by the live gate</b>, not by a hand-maintained blacklist in the UI (§15.2 #5). Tier-4 is watch_only until 100 completed cases; Tier-5 <code>0.5×</code> is recorded, not applied (R9).</div>
+    </div>
+
+    <div class="card">
+      <h2>Symbol pool <span class="more" id="unknownMore">unknown ≠ false</span></h2>
+      <div class="scroll-y" style="max-height:520px">
+        <table class="data" id="pool"><thead><tr>
+          <th>Symbol</th><th>Tier</th><th>Scope</th><th>Verdict</th><th>Reason codes</th>
+          <th>ADV</th><th>Borrow fee</th><th>Locate</th><th>Earnings</th><th>Weekly bars</th>
+        </tr></thead><tbody id="poolBody"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Honest values <span class="more">R6 / R7 / R9</span></h2>
+      <p style="font-size:12px;color:var(--site-text-3);line-height:1.65;margin:0">Borrow fee, short locate, sector-ETF mapping and earnings dates that the data layer cannot resolve are rendered as <span class="unk">unknown</span> — never <code>false</code> as a guess, never a blank cell, never a fabricated number. <code>adjustment_unavailable</code> implies <code>no_data</code>; <code>history_short</code> and <code>below_sma50</code> are named reasons, not silent omissions (I1).</p>
+    </div>
+  </main>
+</div>
+
+<script src="../shared/athena.js"></script>
+<script src="../shared/sma.js"></script>
+<script>
+(function () {
+  const A = window.Athena, S = window.AthenaSMA;
+  const rows = S.fixtures.universe;
+  const TIER = { core: "CORE", t1: "TIER 1", t2: "TIER 2", t4: "TIER 4", t5: "TIER 5" };
+  const SCOPE = { active: "ACTIVE", watch_only: "WATCH_ONLY", optional: "OPTIONAL" };
+  let scope = "all";
+
+  function unk(v) { return (v === "unknown") ? '<span class="unk">unknown</span>' : v; }
+  function reasons(r) {
+    if (!r.length) return '<span style="color:var(--site-text-4)">—</span>';
+    return r.map(function (x) {
+      const cls = x.indexOf("0.5×") >= 0 ? "" : (x.indexOf("unavailable") >= 0 || x.indexOf("short") >= 0 ? " block" : "");
+      return '<span class="sma-reason' + cls + '">' + x + "</span>";
+    }).join("");
+  }
+  function scopeTag(s) {
+    // watch_only is already the scope tag — no duplicate badge. The Tier-4
+    // 100-case gate is explained in the hard-filters card above (§24.4 E).
+    const extra = s.scope === "optional" ? '<span class="tag violet" style="margin-left:5px">0.5× RECORDED, NOT APPLIED</span>' : "";
+    return '<span class="tag ' + (s.scope === "active" ? "blue" : "") + '">' + SCOPE[s.scope] + "</span>" + extra;
+  }
+  function render() {
+    const shown = rows.filter(function (r) { return scope === "all" || r.scope === scope; });
+    const hidden = rows.length - shown.length;
+    document.getElementById("shownNote").textContent = hidden === 0 ? "0 unsuitable rows hidden" : hidden + " rows hidden by explicit filter";
+    const banner = document.getElementById("filterBanner");
+    banner.style.display = hidden ? "flex" : "none";
+    document.getElementById("hiddenNote").textContent = hidden + " row(s) currently out of view.";
+    document.getElementById("poolBody").innerHTML = shown.map(function (s) {
+      return "<tr>" +
+        '<td style="font:700 12.5px var(--font-mono)">' + s.sym + "</td>" +
+        '<td><span class="tag">' + TIER[s.tier] + "</span></td>" +
+        "<td>" + scopeTag(s) + "</td>" +
+        '<td class="' + (s.suitable ? "verdict-yes" : "verdict-no") + '">' + (s.suitable ? "SUITABLE" : "NOT SUITABLE") + "</td>" +
+        "<td>" + reasons(s.reasons) + "</td>" +
+        '<td class="mono">' + s.adv + "</td>" +
+        '<td class="mono">' + unk(s.fee) + "</td>" +
+        '<td class="mono">' + unk(s.locate) + "</td>" +
+        '<td class="mono">' + unk(s.earn) + "</td>" +
+        '<td class="mono">' + s.bars + "</td>" +
+      "</tr>";
+    }).join("");
+  }
+  render();
+  document.querySelectorAll("[data-scope]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      scope = el.dataset.scope;
+      document.querySelectorAll("[data-scope]").forEach(function (x) { x.classList.toggle("on", x === el); });
+      render();
+    });
+  });
+  document.getElementById("gateMore").addEventListener("click", function () {
+    A.panel({ title: "Four hard filters · §15 / §22 R9", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)"><b>ADV ≥ $40M</b>, <b>IBKR short locate + borrow fee &lt; 3% annualized</b>, <b>no earnings within 5 trading days</b>, and <b>weekly SMA20 &gt; SMA50 with SMA20 slope(3w) &gt; 0</b>.</p>' +
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">Tier 1+2+3 form the active scanner. Tier 4 is watch_only until 100 completed cases. Tier 5 scoring is optional <code>0.5×</code> and is <b>recorded, not applied</b>. A verdict is never silently dropped: every row keeps its tier, scope and reason codes.</p>' });
+  });
+  document.getElementById("unknownMore").addEventListener("click", function () {
+    A.toast("Unknown is a value", "unknown ≠ false · never a guess · §22 R6–R7", "info");
+  });
+})();
+</script>
+</body>
+</html>

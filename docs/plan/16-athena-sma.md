@@ -1463,3 +1463,89 @@ at approval.
 - Rollback for this doc batch: `git revert <sha>` restores the documentation files
   and removes the ledger entry; **no migration, no code, no data**. S1+ rollback
   baseline remains the annotated tag `s0/zero-strategy-baseline` (`5b1546a`).
+
+## 25. Round-1 UX mock delivery record (2026-11-30, `C-20261130-2`)
+
+> **Status: DELIVERED as design ideation fixtures.** This is a separate batch from the
+> §24 requirements contract. The operator's instruction — "Just start a round of mocks
+> first else its impossible to see what is decided and planned" — moved the review from
+> a text-only approval gate to a **visible round-1 board**. §24 remains
+> `CONSOLIDATED, NOT APPROVED`; its rulings U1–U8 are used as the **working basis** for
+> these mocks, not as an approved implementation contract.
+
+### 25.1 What was drawn
+
+Six canvases, screens A–F (§24.3), numbers **15–20**, each `index.html` + `spec.md`
+citing §24. Canvases 01–14 are retained foundations and are untouched.
+
+| # | Screen | Canvas | Lines (html + spec) | Priority |
+|---|---|---|---|---|
+| A | SMA cockpit / live case board | `design/15-sma-cockpit/` | 170 + 31 | P0 |
+| B | Current-week analysis & entry likelihood | `design/16-sma-current-week/` | 229 + 32 | P0 |
+| C | Case comparison (ghost-car) — core asset | `design/17-sma-comparison/` | 237 + 37 | P0 |
+| D | Case library browser | `design/18-sma-library/` | 190 + 32 | P1 |
+| E | Universe suitability & verdicts | `design/19-sma-universe/` | 162 + 29 | P1 |
+| F | Trade request, risk & AI verbal note | `design/20-sma-trade-request/` | 167 + 32 | P1 |
+
+### 25.2 Shared primitives (additive, registered)
+
+- `design/tokens/tokens.css` — +15 lines, additive only: `--ath-price-up` / `--ath-price-down`
+  (CN 涨红 / 跌绿), `--ath-pnl-gain` / `--ath-pnl-loss` (separate P&L palette), `--ath-observed`,
+  `--ath-ghost`, `--ath-sma20`, `--ath-sma50`, `--ath-trigger`. Existing `--ath-up` / `--ath-down`
+  are untouched, so canvases 01–14 are unaffected.
+- `design/shared/sma.css` (215 lines) — additive component layer; `console.css` untouched.
+- `design/shared/sma.js` (283 lines) — `window.AthenaSMA` with `frame()` / `spark()` / `fan()` /
+  `weekly()` and deterministic `fixtures`; `athena.js` untouched.
+- `design/index.html` (+49) — new "Athena SMA · round-1 mocks" section with six cards.
+- `design/README.md` (+46) — six table rows, a round-1 section, and two SMA rules.
+
+### 25.3 Invariants demonstrated
+
+- **Identical axes (§6.4 / G3)**: every comparison frame renders on `viewBox="0 0 300 110"` with
+  one fixed ATR-relative domain (−2.6 … +3.2) and a fixed 24-frame window — verified across the
+  live card, all ten ghost cards and the full-path overlay: **one distinct viewBox**.
+- **Legible labels (G5)**: `frame()` emits **no SVG `<text>`**; axis / zone / sub-phase labels are
+  HTML (`.sma-axislabels`). A 300-unit viewBox scaled into a wide card magnifies 9px SVG text into
+  oversized, unreadable labels — caught by a headless-Chrome visual review and fixed in this batch
+  (also screen-reader readable, not colour-only).
+- **Ghost-car**: dashed `5 4` at `opacity: .35`, a vertical zipper at case-day `N`, a persistent
+  solid/dashed legend, and an on-screen anti-look-ahead statement (I2).
+- **Preview discipline**: the WTD bar is hollow / dashed, labelled, and never changes state (I3).
+- **Honest + cold-start states**: `NO_OPEN_CASES`, `INSUFFICIENT_LIBRARY` (34/50 and 34/100 gates),
+  `HISTORY_SHORT`, `ADJUSTMENT_UNAVAILABLE`, `DATA_MISMATCH`, `NO_DATA`, `NO_MATCHING_CASES` — all
+  first-class, none fabricated (I1 / G9 / U4).
+- **Shape first**: the shape sparkline / frame is the primary visual; the numeric rail is secondary
+  (P0 / I4). Path sub-phases (`RE_TEST`, `GRIND`, …) are rendered as first-class tags.
+- **Colour semantics**: price follows CN 涨红 / 跌绿, strategy P&L uses a separate palette; a legend
+  and a "why two palettes?" panel make the split explicit (G4 / U6).
+- **Bounded AI**: the screen-F note is verbal, visually subordinate, quotes engine numbers only and
+  is never a decision button (I8 / U7). The news lens is information-only (I9).
+- **Approval gate**: approve / reject pass through gated confirms; no auto-approve (I10).
+
+### 25.4 What this batch does NOT do
+
+- **No production code**: zero routes, zero Iris nodes/edges, zero SSE channels, zero migrations,
+  zero tables, zero IBKR calls, zero settings fields, zero engine restart.
+- **No change to §24 status** (`CONSOLIDATED, NOT APPROVED`) and **no change to §12 S1–S6 gates**.
+- Canvases 01–14, `console.css`, `athena.js` untouched; `.cursor/` and `docs/partnerships/` excluded.
+- No new framework, build step or dependency — offline static HTML only.
+
+### 25.5 Verification
+
+```
+node --check (6 inline scripts)                    6/6 OK
+fake-DOM execution (athena.js + sma.js + inline)   6/6 OK; SVG rendered on A–D
+identical-axes invariant                           12 frames → 1 distinct viewBox "0 0 300 110" PASS
+CSS class coverage (6 canvases)                    unresolved literal classes = 0
+                                                   (2 `cls` hits are JS string interpolations, not CSS)
+nav targets                                        6/6 index.html resolve
+headless-Chrome render                             6/6 PNG produced; visual review of A / B / C / E
+visual defects found & fixed                       oversized SVG frame labels → HTML .sma-axislabels;
+                                                   clipped weekly PREVIEW label; duplicate WATCH_ONLY badge
+```
+
+### 25.6 Rollback
+
+`git revert <sha>` removes canvases 15–20, `sma.css`, `sma.js`, the additive tokens and the
+hub / README / ledger rows; **no migration, no code, no data**. S1+ rollback baseline remains the
+annotated tag `s0/zero-strategy-baseline` (`5b1546a`).

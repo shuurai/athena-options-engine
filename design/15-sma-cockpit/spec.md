@@ -1,0 +1,31 @@
+# 15 · SMA Cockpit / live case board (A)
+
+**Authority:** [`docs/plan/16-athena-sma.md` §24](../../docs/plan/16-athena-sma.md) — screen A, P0. Round-1 mock, `C-20261130-2`. **Ideation fixture — not live account data.**
+
+## Job to be done
+"What is happening across my live cases right now?" One card per symbol currently in `WATCH` / `SETUP` / `TRIGGERED` / `IN_TRADE`. `IDLE` symbols get **no card** (they belong on screen E) — no wall of noise.
+
+## Structure & copy
+- Topbar: title, `6 OPEN CASES`, `LAST RUN 16:05 ET`, `EVENT FABRIC LIVE`.
+- Fixture honesty bar (G8): "IDEATION FIXTURE — not live account data · no engine calls · booklet 16 §24".
+- Three stat cards: open cases / compact mode (`> 12` cards, G2), library readiness `34 / 50`, portfolio heat used.
+- **Grouped by state** (G2 working default): TRIGGERED → SETUP → IN_TRADE → WATCH, each with a group rule line.
+- Per card, top-down hierarchy (§24.4 A): (1) symbol + **state chip with text label**; (2) miniature hill / retest **shape sparkline** (primary visual); (3) case-day `N` + **path sub-phase tag** (`RE_TEST` / `GRIND` / `CLEAN_DROP`) + `LOW/MID/HIGH` confidence; (4) **secondary numeric rail**: median + IQR time-to-SMA50, TP zone, expected R / heat; (5) red-flag reason chips.
+- Colour & line semantics legend with U6 colormap and a "why two palettes?" panel (G4).
+- Fixture-state switch: `active board` ↔ `no open cases`.
+
+## Interactions
+- Click a card → toast, then screen C carrying `?sym=…&day=…` (cross-canvas linkage).
+- "why two palettes?" → `Athena.panel` explaining CN 涨红跌绿 + separate P&L palette.
+
+## Honest states
+`NO_OPEN_CASES` is a **first-class designed state** (G9 / U4), not a blank grid: last daily-run timestamp, next after-close run, and an explicit note that IDLE symbols live on screen E.
+
+## Invariants honoured
+I1 honest states · I4 shape first · I6 animation on real SSE/Iris events only (there is **no idle motion** in this canvas) · I7 confidence shown · I14 realtime fabric retained.
+
+## Deliberately absent
+No IVR / DTE / option-chain / wheel / advisor / Strategy 1–3 language; no "SMA50 must break" pass/fail badge; no fabricated value; no autoplay animation; no mobile layout (G7, desktop-first this round).
+
+## Fixtures
+6 cases from `AthenaSMA.fixtures.cases` (NVDA, CRWD, SMCI, PLTR, MU, APP). Library `34/50`, heat `2.1%`. All numbers are illustrative mock values.

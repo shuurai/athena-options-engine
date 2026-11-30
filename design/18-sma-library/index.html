@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena SMA · D · Case library</title>
+<link rel="stylesheet" href="../shared/console.css">
+<link rel="stylesheet" href="../shared/sma.css">
+<style>
+  .facet { margin-bottom: 12px; }
+  .facet .fl { font: 700 9.5px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--site-text-4); margin-bottom: 6px; }
+  .fopts { display: flex; flex-wrap: wrap; gap: 5px; }
+  .fopt {
+    padding: 3px 8px; font: 10px var(--font-mono); cursor: pointer;
+    border: 1px solid var(--site-border); background: var(--site-surface-2); color: var(--site-text-3); transition: .12s;
+  }
+  .fopt:hover { border-color: var(--site-primary); color: var(--site-primary); }
+  .fopt.on { background: #101c33; border-color: var(--site-primary); color: #93c5fd; }
+  .fopt .n { opacity: .6; margin-left: 5px; }
+  .librow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 1100px) { .librow { grid-template-columns: 1fr; } }
+  .libcard { border: 1px solid var(--site-border); background: var(--site-surface); padding: 11px 12px; }
+  .libcard .lh { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .libcard .lid { font: 700 12px var(--font-mono); color: var(--site-text-2); }
+  .libcard .lmeta { font: 9.5px var(--font-mono); color: var(--site-text-4); display: flex; gap: 10px; flex-wrap: wrap; margin-top: 7px; }
+  .libcard .lpick { display: inline-flex; align-items: center; gap: 6px; font: 10px var(--font-mono); color: var(--site-text-3); cursor: pointer; }
+  .drift td:last-child { text-align: right; font-family: var(--font-mono); }
+</style>
+</head>
+<body class="console">
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><div class="mark">A</div><div><b>Athena</b><span>sma-weekly-v1</span></div></div>
+    <a href="../01-cockpit-overview/index.html">Ops home</a>
+    <div class="nav-group">SMA workspace</div>
+    <a class="sma-link" href="../15-sma-cockpit/index.html">A · Cockpit</a>
+    <a class="sma-link" href="../16-sma-current-week/index.html">B · Current week</a>
+    <a class="sma-link" href="../17-sma-comparison/index.html">C · Comparison</a>
+    <a class="sma-link active" href="./index.html">D · Case library</a>
+    <a class="sma-link" href="../19-sma-universe/index.html">E · Universe</a>
+    <a class="sma-link" href="../20-sma-trade-request/index.html">F · Trade request</a>
+    <div class="foot">FRAME FILM ON DEMAND<br>NO PNG HOARDING · §5.1</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Case library <span style="font:11px var(--font-mono);color:var(--site-text-4);font-weight:400">D · browser &amp; weekly review</span></h1>
+        <p>What did past cases look like, and what did they do? Filter by every label family, overlay shapes on a common normalized axis, and review completed cases with conditional-stat drift.</p>
+      </div>
+      <div class="chips">
+        <span class="chip info"><span class="dot"></span>34 COMPLETED</span>
+        <span class="chip warn"><span class="dot"></span>GATE 50 NOT MET</span>
+        <span class="chip"><span class="dot"></span>FRAME FILM ON DEMAND</span>
+      </div>
+    </div>
+
+    <div class="sma-fixture">
+      <span class="fx-dot"></span>
+      <b>IDEATION FIXTURE</b> — not live account data · no engine calls · booklet 16 §24
+      <span class="fx-rule">Cases rendered from stored parameters, not stored images</span>
+    </div>
+
+    <div class="sma-honest" style="margin-bottom:16px;padding:18px 20px">
+      <div class="h-code">COLD_START · FIRST-CLASS STATE</div>
+      <div class="h-title">34 completed cases · similarity gate at 50</div>
+      <div class="h-desc">Two gates are always visible: the 50-case similarity gate (D5) and the Tier-4 100-case activation gate. A1 rules that cold start is solved by <b style="color:var(--site-text-2)">finding more suitable stocks</b>, never by lowering the gate.</div>
+      <div class="h-progress">
+        <div class="h-num"><span>SIMILARITY GATE</span><span>34 / 50</span></div><div class="h-bar"><i style="width:68%"></i></div>
+        <div class="h-num"><span>TIER-4 WATCH → ACTIVE</span><span>34 / 100</span></div><div class="h-bar"><i style="width:34%;background:#fbbf24"></i></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h2>Facets <span class="more" id="clearFacets">clear all</span></h2>
+      <div id="facets"></div>
+      <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="btn ghost" style="padding:6px 11px;font-size:11px" id="overlayBtn">overlay selected (0) ↗</span>
+        <span id="matchCount" style="font:10.5px var(--font-mono);color:var(--site-text-4)">10 of 10 cases shown</span>
+        <span style="margin-left:auto;font:10px var(--font-mono);color:var(--site-text-4)">OR within a family · AND across families</span>
+      </div>
+    </div>
+
+    <div class="librow" id="cases"></div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Weekly report · conditional-stat drift <span class="more" id="driftMore">what is drift?</span></h2>
+      <table class="data drift"><thead><tr><th>Path family</th><th>Cases</th><th>Median R · 2024</th><th>Median R · 2026</th><th>Drift</th></tr></thead>
+      <tbody>
+        <tr><td>RE_TEST_DROP</td><td>11</td><td>+1.7R</td><td>+1.5R</td><td style="color:#f7931a">−0.2R</td></tr>
+        <tr><td>CLEAN_DROP</td><td>9</td><td>+1.9R</td><td>+2.0R</td><td style="color:var(--ath-price-up)">+0.1R</td></tr>
+        <tr><td>GRIND_THEN_DROP</td><td>8</td><td>+1.3R</td><td>+1.1R</td><td style="color:#f7931a">−0.2R</td></tr>
+        <tr><td>SLOW_GRIND · EXTENDED</td><td>6</td><td>+0.9R</td><td>+0.8R</td><td style="color:#f7931a">−0.1R</td></tr>
+      </tbody></table>
+      <p style="font-size:11.5px;color:var(--site-text-3);line-height:1.6;margin:10px 0 0">G10 working default: one weekly-report screen plus a digest notification, no new channel authorised. Drift is descriptive — it never silently reweights the similarity match.</p>
+    </div>
+  </main>
+</div>
+
+<script src="../shared/athena.js"></script>
+<script src="../shared/sma.js"></script>
+<script>
+(function () {
+  const A = window.Athena, S = window.AthenaSMA;
+  const HILLS = ["SHARP", "WIDE", "STEPS", "SHARP", "WIDE", "STEPS", "SHARP", "WIDE", "STEPS", "SHARP"];
+  const NARR = ["AI_CAPEX", "CYBER", "DATA_INFRA", "CYBER", "AI_CAPEX", "DATA_INFRA", "CYBER", "DATA_INFRA", "AI_CAPEX", "CYBER"];
+  const TOUCH = ["SINGLE_RETEST", "DOUBLE_RETEST", "GRIND", "GRIND", "SINGLE_RETEST", "DOUBLE_RETEST", "GRIND", "SINGLE_RETEST", "DOUBLE_RETEST", "GRIND"];
+  const CASES = S.fixtures.library.map(function (c, i) {
+    return Object.assign({}, c, { hill: HILLS[i], narrative: NARR[i], touch: TOUCH[i] });
+  });
+  const FACETS = {
+    "Path": { key: "path", opts: ["RE_TEST_DROP", "CLEAN_DROP", "GRIND_THEN_DROP", "SLOW_GRIND"] },
+    "Duration": { key: "dur", opts: ["SHORT", "MID", "LONG"] },
+    "Hill": { key: "hill", opts: ["SHARP", "WIDE", "STEPS"] },
+    "Environment": { key: "env", opts: ["LOW_VIX", "HIGH_VIX", "SECTOR_ROTATION", "MARKET_CRASH"] },
+    "Narrative": { key: "narrative", opts: ["AI_CAPEX", "CYBER", "DATA_INFRA"] },
+    "Touch style": { key: "touch", opts: ["SINGLE_RETEST", "DOUBLE_RETEST", "GRIND"] }
+  };
+  const selected = {};   // family -> Set of values
+  const picked = new Set();
+
+  function count(key, v) { return CASES.filter(function (c) { return c[key] === v; }).length; }
+  function renderFacets() {
+    document.getElementById("facets").innerHTML = Object.keys(FACETS).map(function (fam) {
+      const f = FACETS[fam];
+      return '<div class="facet"><div class="fl">' + fam + "</div><div class=\"fopts\" data-fam=\"" + fam + '">' +
+        f.opts.map(function (v) {
+          return '<span class="fopt" data-v="' + v + '">' + v + '<span class="n">' + count(f.key, v) + "</span></span>";
+        }).join("") + "</div></div>";
+    }).join("");
+  }
+  function matches(c) {
+    return Object.keys(selected).every(function (fam) {
+      const set = selected[fam];
+      if (!set || !set.size) return true;
+      return set.has(c[FACETS[fam].key]);
+    });
+  }
+  function renderCases() {
+    const rows = CASES.filter(matches);
+    document.getElementById("matchCount").textContent = rows.length + " of " + CASES.length + " cases shown";
+    document.getElementById("overlayBtn").textContent = "overlay selected (" + picked.size + ") ↗";
+    document.getElementById("cases").innerHTML = rows.length ? rows.map(function (c) {
+      return '<div class="libcard">' +
+        '<div class="lh"><span class="lid">' + c.id + ' · ' + c.sym + '</span>' +
+          '<label class="lpick"><input type="checkbox" data-pick="' + c.id + '"' + (picked.has(c.id) ? " checked" : "") + '> overlay</label></div>' +
+        '<div class="sma-chart" style="padding:4px 6px">' + S.frame({ observed: c.observed, future: c.future, zipper: true, axis: false, compact: true }) + '</div>' +
+        '<div class="c-pathrow" style="margin:8px 0 0"><span class="sma-path">' + c.path + '</span><span class="tag violet">' + c.outcome + '</span></div>' +
+        '<div class="lmeta"><span>' + c.date + '</span><span>' + c.dur + '</span><span>' + c.env + '</span><span>' + c.hill + ' HILL</span><span>' + c.touch + '</span><span>ADJUSTED_LAST</span></div>' +
+      "</div>";
+    }).join("") : '<div class="sma-honest" style="grid-column:1/-1"><div class="h-code">NO_MATCHING_CASES</div><div class="h-title">No case matches these facets</div><div class="h-desc">Filters are explicit and reversible — clear all facets to return to the full library.</div></div>';
+    document.querySelectorAll("[data-pick]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        if (cb.checked) picked.add(cb.dataset.pick); else picked.delete(cb.dataset.pick);
+        document.getElementById("overlayBtn").textContent = "overlay selected (" + picked.size + ") ↗";
+      });
+    });
+  }
+  renderFacets(); renderCases();
+  document.getElementById("facets").addEventListener("click", function (e) {
+    const o = e.target.closest(".fopt"); if (!o) return;
+    const fam = o.parentElement.dataset.fam, v = o.dataset.v;
+    if (!selected[fam]) selected[fam] = new Set();
+    if (selected[fam].has(v)) selected[fam].delete(v); else selected[fam].add(v);
+    if (!selected[fam].size) delete selected[fam];
+    o.classList.toggle("on");
+    renderCases();
+  });
+  document.getElementById("clearFacets").addEventListener("click", function () {
+    Object.keys(selected).forEach(function (k) { delete selected[k]; });
+    document.querySelectorAll(".fopt.on").forEach(function (o) { o.classList.remove("on"); });
+    renderCases();
+  });
+  document.getElementById("overlayBtn").addEventListener("click", function () {
+    if (!picked.size) { A.toast("Nothing selected", "Tick overlay on 2+ cases first", "warn"); return; }
+    const rows = CASES.filter(function (c) { return picked.has(c.id); });
+    A.panel({ title: "Overlay · " + rows.length + " cases · common normalized axis", body:
+      '<p style="font-size:12px;color:var(--site-text-3);line-height:1.6;margin-bottom:12px">Every frame below uses the same canonical viewBox and ATR-relative domain, so shapes are directly comparable. No dollar amounts on the axis (I5).</p>' +
+      '<div class="sma-axislabels" style="margin:-6px 0 12px"><span>+3 ×ATR</span><span class="a-zero">SMA20 = 0</span><span>−2 ×ATR</span><span class="a-zone">horizontal band = SMA50 ZONE</span></div>' +
+      rows.map(function (c) {
+        return '<div style="margin-bottom:10px"><div style="font:10px var(--font-mono);color:var(--site-text-4);margin-bottom:4px">' + c.id + " · " + c.sym + " · " + c.path + " · " + c.outcome + "</div>" +
+          '<div class="sma-chart" style="padding:4px 6px">' + S.frame({ observed: c.observed, future: c.future, zipper: true, axis: true }) + "</div></div>";
+      }).join("") });
+  });
+  document.getElementById("driftMore").addEventListener("click", function () {
+    A.panel({ title: "Conditional-stat drift · §8", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">The weekly report compares conditional statistics of completed cases across periods (median R per path family, duration distribution, RE_TEST / GRIND frequency). Drift is <b>reported</b>, not silently applied: it does not reweight the similarity match or change a live verdict without a new ruling.</p>' });
+  });
+})();
+</script>
+</body>
+</html>

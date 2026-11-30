@@ -26,8 +26,52 @@ Open [`index.html`](./index.html) in a browser (no build step).
 | 12 | [Positions](./12-positions/) | IBKR stock and option book, filters, row detail |
 | 9 | [Universe](./09-universe/) | Symbol pool, tactic toggles, screening profile |
 | 10 | [Accounts](./10-accounts/) | Switch active IB account, per-account toggles |
+| 15 | [A · SMA cockpit](./15-sma-cockpit/) | Live case board: shape sparklines, state chips, path sub-phases, secondary rail |
+| 16 | [B · Current week](./16-sma-current-week/) | 2y adjusted weekly bars, SMA20/50, WTD preview, qualitative entry band, data states |
+| 17 | [C · Comparison](./17-sma-comparison/) | **Core asset.** Ghost-car frame comparison, scrubber, forecast fan, score breakdown |
+| 18 | [D · Case library](./18-sma-library/) | Six facet families, on-demand frame film, overlay, weekly drift, cold start |
+| 19 | [E · Universe](./19-sma-universe/) | Extends /universe: tier, scope, verdict, reason codes, unknown ≠ false |
+| 20 | [F · Trade request](./20-sma-trade-request/) | Risk-derived qty, heat dashboard, approval gate, bounded verbal AI note |
 
 Each canvas: `index.html` (visual) + `spec.md` (structure & copy).
+
+## Athena SMA · round-1 mocks (booklet 16 §24)
+
+Six new critical screens (A–F) for the single `sma-weekly-v1` strategy, canvases **15–20**.
+Authority: [`docs/plan/16-athena-sma.md` §24](../docs/plan/16-athena-sma.md) — status
+`CONSOLIDATED, NOT APPROVED`. These are **design ideation fixtures, not implementation**;
+S1–S6 phase gates are unaffected, and canvases 01–14 are retained foundations and untouched.
+
+**What the round makes visible**
+
+- **Shape first, numbers second** (P0): the price-path shape is the primary object; numbers are a
+  secondary annotation rail. `RE_TEST` / `GRIND` path sub-phases are first-class visual tags.
+- **Ghost-car comparison** (screen C): live case on top, Top-10 library cards below on **exactly
+  one canonical `viewBox` and one fixed ATR-relative domain**, with future frames drawn as dashed
+  ~35% ghosts. A vertical "zipper" marks case-day `N`; the legend carries an anti-look-ahead statement.
+- **Honest states everywhere**: `insufficient_library`, `no_data`, `adjustment_unavailable`,
+  `history_short`, `below_sma50`, `data_mismatch`, `unknown`. Cold start and empty states are
+  first-class designed screens, not afterthoughts.
+- **Preview discipline**: the week-to-date bar is visually distinct and never changes state.
+- **Colour semantics (U6)**: price uses the CN convention 涨红 / 跌绿 via new
+  `--ath-price-up` / `--ath-price-down` tokens; strategy P&L gets a separate palette
+  (`--ath-pnl-gain` / `--ath-pnl-loss`) so "green" never means both "price fell" and "made money".
+  Existing `--ath-up` / `--ath-down` are untouched.
+- **Bounded AI**: screen F carries a short, subordinate **verbal** note on the SMA20 entry signal
+  only; news is an information lens with no trading affordance.
+
+**Shared primitives (additive, registered)**
+
+- [`shared/sma.css`](./shared/sma.css) — fixture bar, state chip, path tag, case card, frame canvas,
+  ghost legend, scrubber, fan chart, honest state, weekly bars, colour map, AI note, news lens,
+  approval gate, reduced-motion path.
+- [`shared/sma.js`](./shared/sma.js) — `AthenaSMA.frame()` (identical axes), `spark()`, `fan()`,
+  `weekly()`, and deterministic `fixtures`. Exposed as `window.AthenaSMA`.
+- Tokens added to [`tokens/tokens.css`](./tokens/tokens.css) only; canvases 01–14 and
+  `console.css` / `athena.js` are unchanged.
+
+Every SMA canvas shows an **`IDEATION FIXTURE — not live account data`** bar so mock numbers are
+never mistaken for engine output.
 
 ## Interaction layer
 
@@ -50,3 +94,5 @@ Buttons with `data-action="approve|reject|halt|save|ops|backup|amend|link"` toas
 - Use [`tokens/tokens.css`](./tokens/tokens.css); register new colors there first.
 - Angled UI: sharp corners (2–6px), clipped accents, dark console default.
 - IB account id is **masked / configurable** in UI — never treat one hard-coded account as product truth.
+- SMA canvases (15–20): price direction follows the **CN convention 涨红 / 跌绿**; strategy P&L uses the separate `--ath-pnl-*` palette. Reuse `shared/sma.css` + `shared/sma.js`; **no new framework, build step or dependency**.
+- Every SMA canvas carries an **`IDEATION FIXTURE — not live account data`** bar (G8).

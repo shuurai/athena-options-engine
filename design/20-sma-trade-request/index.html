@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena SMA · F · Trade request</title>
+<link rel="stylesheet" href="../shared/console.css">
+<link rel="stylesheet" href="../shared/sma.css">
+<style>
+  .hbar { height: 7px; background: var(--site-surface-2); border: 1px solid var(--site-border); margin-top: 4px; }
+  .hbar > i { display: block; height: 100%; background: var(--site-primary); }
+  .hbar > i.amber { background: #f7931a; }
+  .hbar > i.violet { background: var(--ath-pnl-gain); }
+  .caprow { display: grid; grid-template-columns: 130px 1fr 78px; gap: 10px; align-items: center; font: 10.5px var(--font-mono); padding: 5px 0; }
+  .caprow .cl { color: var(--site-text-4); text-transform: uppercase; letter-spacing: .04em; }
+  .caprow .cv { color: var(--site-text-2); text-align: right; }
+  .acct { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--site-border); font-size: 12px; }
+  .acct:last-child { border-bottom: 0; }
+  .acct .an { flex: 1; }
+  .acct .an small { display: block; font: 10px var(--font-mono); color: var(--site-text-4); margin-top: 2px; }
+  .tgl { width: 34px; height: 18px; position: relative; cursor: pointer; background: var(--site-surface-2); border: 1px solid var(--site-border-strong); flex-shrink: 0; clip-path: polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px); }
+  .tgl::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--site-text-4); transition: .15s; }
+  .tgl.on { background: #101c33; border-color: var(--site-primary); }
+  .tgl.on::after { left: 18px; background: var(--site-primary); }
+  .newsitem { padding: 8px 0; border-bottom: 1px dashed var(--site-border); font-size: 12px; color: var(--site-text-2); }
+  .newsitem:last-child { border-bottom: 0; }
+  .newsitem span { font: 9.5px var(--font-mono); color: var(--site-text-4); display: block; margin-top: 3px; }
+</style>
+</head>
+<body class="console">
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><div class="mark">A</div><div><b>Athena</b><span>sma-weekly-v1</span></div></div>
+    <a href="../01-cockpit-overview/index.html">Ops home</a>
+    <div class="nav-group">SMA workspace</div>
+    <a class="sma-link" href="../15-sma-cockpit/index.html">A · Cockpit</a>
+    <a class="sma-link" href="../16-sma-current-week/index.html">B · Current week</a>
+    <a class="sma-link" href="../17-sma-comparison/index.html">C · Comparison</a>
+    <a class="sma-link" href="../18-sma-library/index.html">D · Case library</a>
+    <a class="sma-link" href="../19-sma-universe/index.html">E · Universe</a>
+    <a class="sma-link active" href="./index.html">F · Trade request</a>
+    <div class="foot">HUMAN APPROVAL GATE<br>NO ORDERS WITHOUT APPROVAL</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Trade request <span style="font:11px var(--font-mono);color:var(--site-text-4);font-weight:400">F · risk &amp; bounded AI note</span></h1>
+        <p>Do I take this trade, at what size, with what heat, and what does the AI say? The approval flow is unchanged: approve / amend / reject, zero orders without approval.</p>
+      </div>
+      <div class="chips">
+        <span class="chip danger"><span class="dot"></span>AWAITING APPROVAL</span>
+        <span class="chip info"><span class="dot"></span>TOP-3 MATCH · MID CONF</span>
+        <span class="chip"><span class="dot"></span>HEAT 1.0% NAV</span>
+      </div>
+    </div>
+
+    <div class="sma-fixture">
+      <span class="fx-dot"></span>
+      <b>IDEATION FIXTURE</b> — not live account data · no engine calls · booklet 16 §24
+      <span class="fx-rule">Approval flow unchanged · §7.3 / §12 / §14.3</span>
+    </div>
+
+    <div class="sma-gate">HUMAN APPROVAL GATE — zero orders without approval, no auto-approve. Every exit is its own approval. The AI note below is advisory only and is not a decision button.</div>
+
+    <div class="grid cols-2" style="margin-bottom:14px">
+      <div class="card">
+        <h2>TradeRequest · NVDA <span class="more" id="reqMore">risk-derived qty</span></h2>
+        <div class="field"><div class="k">Direction</div><div class="v"><b>short stock</b> · SMA20 entry signal</div></div>
+        <div class="field"><div class="k">Risk-derived qty</div><div class="v"><code>420 sh</code> · 1.0% NAV heat · ATR-based stop</div></div>
+        <div class="field"><div class="k">Entry method</div><div class="v">GTC limit at pullback · <span class="tag amber">market fallback: OFF (per-request flag)</span></div></div>
+        <div class="field"><div class="k">Stop</div><div class="v">−2.1 × ATR · MAE-derived · stop type STOP</div></div>
+        <div class="field"><div class="k">TP zone</div><div class="v">SMA50 path (a zone, not a "must break" level)</div></div>
+        <div class="field"><div class="k">Expected R / duration</div><div class="v">+1.8R (IQR 1.2–2.4) · 6w (4–9w)</div></div>
+        <div class="field"><div class="k">Top-3 match summary</div><div class="v">C-0143 CRWD 0.91 · C-0098 ZS 0.87 · C-0211 NET 0.83 <span class="sma-conf mid">▮▮▯ MID</span></div></div>
+        <div class="field"><div class="k">Before → after heat</div><div class="v">2.1% → 3.1% NAV · beta 0.42 → 0.39</div></div>
+        <div class="field"><div class="k">Red flags</div><div class="v"><span class="sma-reason block">EARNINGS_NEAR</span><span class="sma-reason">BORROW_FEE_0.8%</span><span class="sma-reason unknown">LIBRARY_MID_CONF</span></div></div>
+        <div class="row-actions" style="margin-top:14px">
+          <button class="btn primary" id="approveBtn">Approve</button>
+          <button class="btn ghost" id="amendBtn">Amend</button>
+          <button class="btn danger" id="rejectBtn">Reject</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Portfolio heat <span class="more">1% NAV per signal</span></h2>
+        <div class="caprow"><span class="cl">Total heat</span><span class="hbar"><i style="width:62%"></i></span><span class="cv">3.1 / 5.0%</span></div>
+        <div class="caprow"><span class="cl">Sector cap</span><span class="hbar"><i style="width:48%"></i></span><span class="cv">1.9 / 4.0%</span></div>
+        <div class="caprow"><span class="cl">Theme cap</span><span class="hbar"><i class="amber" style="width:83%"></i></span><span class="cv">2.5 / 3.0%</span></div>
+        <div class="caprow"><span class="cl">Beta cap</span><span class="hbar"><i style="width:39%"></i></span><span class="cv">0.39 / 1.00</span></div>
+        <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--site-border)">
+          <div style="font:700 10px var(--font-mono);color:var(--site-text-4);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">Per-account strategy toggle · account isolation (I11)</div>
+          <div class="acct"><div class="an">ACC-1 · Primary<small>id masked / configurable · NAV 62% · heat 1.3%</small></div><div class="tgl" data-acct="ACC-1" title="strategy enabled"></div></div>
+          <div class="acct"><div class="an">ACC-2 · Relaxed<small>id masked / configurable · NAV 21% · heat 0.4%</small></div><div class="tgl" data-acct="ACC-2" title="strategy enabled"></div></div>
+          <div class="acct"><div class="an">ACC-3 · Defensive · default<small>id masked / configurable · NAV 17% · heat 1.4%</small></div><div class="tgl on" data-acct="ACC-3" title="strategy enabled"></div></div>
+          <p style="font:10px var(--font-mono);color:var(--site-text-4);line-height:1.6;margin:10px 0 0">Account ids are masked / configurable and never hard-coded product truth. An account can run more than one matrix — the toggle is per-account strategy enablement, not an account "type" (§7.4 / §16.3 / I11).</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>AI verbal note <span class="more" id="aiMore">bounded by §5.3</span></h2>
+        <div class="sma-ai">
+          <span class="ai-label">AI recommender · verbal only · sma20 entry signal</span>
+          "The live NVDA case is on a <b>RE_TEST</b> path at case day 6. Its first six frames most resemble C-0143 (0.91) and C-0098 (0.87); the aggregate of those cases reached the SMA50 zone in a median 6 weeks with +1.8R. Match confidence is MID because the Top-1/Top-2 separation is only 0.04. Earnings fall inside the 5-day guard — that flag is carried, not overruled. This is a verbal reading of the SMA20 entry signal only."
+          <span class="ai-bound">Strictly bounded: quotes engine numbers only · no numeric invention · no news-based trading calls · no price target not derived from the case aggregate · visually subordinate, never a decision button (I8 / U7).</span>
+        </div>
+        <div class="sma-colormap" style="margin-top:12px">
+          <span class="cm"><i class="sw" style="background:var(--ath-pnl-gain)"></i> strategy P&amp;L gain · violet</span>
+          <span class="cm"><i class="sw" style="background:var(--ath-pnl-loss)"></i> strategy P&amp;L loss · amber</span>
+          <span class="cm"><i class="sw" style="background:var(--ath-price-up)"></i> 涨 price up · red</span>
+          <span class="cm"><i class="sw" style="background:var(--ath-price-down)"></i> 跌 price down · green</span>
+        </div>
+      </div>
+
+      <div class="card sma-news-lens">
+        <h2>News lens</h2>
+        <div class="newsitem">Semi sector rotation noted in weekly wrap<span>2026-11-29 · information only · no strategy coupling</span></div>
+        <div class="newsitem">NVDA supply-chain mention in general feed<span>2026-11-28 · canonical news read model · not a trading signal</span></div>
+        <div class="newsitem">Macro calendar: FOMC minutes this week<span>2026-11-27 · information only · no "trade this news" affordance</span></div>
+        <p style="font-size:11.5px;color:var(--site-text-3);line-height:1.6;margin:12px 0 0">News is an <b style="color:var(--site-text-2)">information lens only</b> (I9 / §1.3). There is no strategy coupling and no action button here. Canonical news, SSE/Iris event updates, drafts/approvals/orders and account isolation are retained foundations (§1.4 / §16.3). Togglable config is retained — no forced-on strategy, no legacy strategy UI (I12 / I13).</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../shared/athena.js"></script>
+<script src="../shared/sma.js"></script>
+<script>
+(function () {
+  const A = window.Athena;
+  document.getElementById("approveBtn").addEventListener("click", function () {
+    A.confirmAction("Approve this trade request?",
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">NVDA · short stock 420 sh · GTC limit at pullback · heat 1.0% NAV. <b>No order exists until you confirm.</b> Every exit will require its own approval.</p>',
+      function () { A.toast("Approved", "Trade request queued · zero orders auto-sent", "ok"); }, "Approve trade");
+  });
+  document.getElementById("rejectBtn").addEventListener("click", function () {
+    A.confirmAction("Reject this trade request?",
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">The request is discarded and the reason is logged. No order is created.</p>',
+      function () { A.toast("Rejected", "Draft discarded · reason logged", "err"); }, "Reject request");
+  });
+  document.getElementById("amendBtn").addEventListener("click", function () {
+    A.panel({ title: "Amend · per-request fields", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">Only per-request fields may be amended here: quantity, GTC limit offset, stop type, and the <b>market-fallback flag</b> (currently OFF). Strategy parameters are not edited from a trade request.</p>' +
+      '<div class="field"><div class="k">Qty</div><div class="v"><code>420 sh</code></div></div>' +
+      '<div class="field"><div class="k">Entry</div><div class="v">GTC limit at pullback</div></div>' +
+      '<div class="field"><div class="k">Market fallback</div><div class="v">OFF · per-request flag</div></div>' +
+      '<p style="font:10px var(--font-mono);color:var(--site-text-4);margin-top:12px">Fixture only — no live settings are changed.</p>' });
+  });
+  document.querySelectorAll("[data-acct]").forEach(function (t) {
+    t.addEventListener("click", function () {
+      t.classList.toggle("on");
+      A.toast(t.dataset.acct, "strategy " + (t.classList.contains("on") ? "enabled" : "disabled") + " · audited", "info");
+    });
+  });
+  document.getElementById("reqMore").addEventListener("click", function () {
+    A.toast("Risk-derived qty", "qty follows 1% NAV heat + ATR stop, not a fixed share count", "info");
+  });
+  document.getElementById("aiMore").addEventListener("click", function () {
+    A.panel({ title: "AI recommender · strict bounds · §5.3 / I8 / U7", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">A short, clearly-labelled <b>verbal note on the SMA20 entry signal only</b>, quoting engine numbers. It is visually subordinate and never a decision button.</p>' +
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)"><b>Forbidden:</b> numeric invention, news-based trading calls, price targets not derived from the case aggregate, and any coupling to order execution. The human approval gate (I10) is the only path to an order.</p>' });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena SMA · B · Current week</title>
+<link rel="stylesheet" href="../shared/console.css">
+<link rel="stylesheet" href="../shared/sma.css">
+<style>
+  .symseg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .symseg button, .fxseg button {
+    padding: 5px 10px; font: 10.5px var(--font-mono); background: transparent;
+    border: 1px solid var(--site-border-strong); color: var(--site-text-3); cursor: pointer; transition: .12s;
+  }
+  .symseg button:hover, .fxseg button:hover { border-color: var(--site-primary); color: var(--site-primary); }
+  .symseg button.on, .fxseg button.on { background: #101c33; border-color: var(--site-primary); color: #93c5fd; }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .bar .lb { font: 10px var(--font-mono); color: var(--site-text-4); text-transform: uppercase; letter-spacing: .06em; }
+  .tznote { font: 10px var(--font-mono); color: var(--site-text-4); line-height: 1.7; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--site-border); font-size: 12px; }
+  .kv:last-child { border-bottom: 0; }
+  .kv .k { font: 10px var(--font-mono); color: var(--site-text-4); text-transform: uppercase; letter-spacing: .05em; padding-top: 2px; }
+  .kv .v { color: var(--site-text-2); }
+  .band-title { font: 700 15px var(--font-mono); letter-spacing: .02em; }
+</style>
+</head>
+<body class="console">
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><div class="mark">A</div><div><b>Athena</b><span>sma-weekly-v1</span></div></div>
+    <a href="../01-cockpit-overview/index.html">Ops home</a>
+    <div class="nav-group">SMA workspace</div>
+    <a class="sma-link" href="../15-sma-cockpit/index.html">A · Cockpit</a>
+    <a class="sma-link active" href="./index.html">B · Current week</a>
+    <a class="sma-link" href="../17-sma-comparison/index.html">C · Comparison</a>
+    <a class="sma-link" href="../18-sma-library/index.html">D · Case library</a>
+    <a class="sma-link" href="../19-sma-universe/index.html">E · Universe</a>
+    <a class="sma-link" href="../20-sma-trade-request/index.html">F · Trade request</a>
+    <div class="foot">ISO WEEK · ET SESSIONS<br>STORED MON 00:00 UTC</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Current week <span style="font:11px var(--font-mono);color:var(--site-text-4);font-weight:400">B · hill / retest &amp; entry likelihood</span></h1>
+        <p>Where is this symbol in its weekly hill and SMA20 retest, and is a case likely to open? The 2-year weekly path is the hero, not the numeric distance to a line.</p>
+      </div>
+      <div class="chips">
+        <span class="chip info"><span class="dot"></span>WEEK OF 2026-11-23</span>
+        <span class="chip"><span class="dot"></span>ET SESSIONS</span>
+        <span class="chip warn"><span class="dot"></span>WTD IS PREVIEW</span>
+      </div>
+    </div>
+
+    <div class="sma-fixture">
+      <span class="fx-dot"></span>
+      <b>IDEATION FIXTURE</b> — not live account data · no engine calls · booklet 16 §24
+      <span class="fx-rule">Weekly bars are adjusted · IBKR 2y weekly + 1y daily</span>
+    </div>
+
+    <div class="bar">
+      <span class="lb">Symbol</span>
+      <div class="symseg" id="symSeg">
+        <button class="on" data-sym="NVDA">NVDA</button>
+        <button data-sym="CRWD">CRWD</button>
+        <button data-sym="SMCI">SMCI</button>
+      </div>
+      <span class="lb" style="margin-left:14px">Fixture state</span>
+      <div class="fxseg" id="stateSeg">
+        <button class="on" data-s="ok">healthy</button>
+        <button data-s="history_short">history_short</button>
+        <button data-s="adjustment_unavailable">adjustment_unavailable</button>
+        <button data-s="data_mismatch">data_mismatch</button>
+        <button data-s="no_data">no_data</button>
+      </div>
+    </div>
+
+    <div id="healthy">
+      <div class="card" style="margin-bottom:14px">
+        <h2>2y adjusted weekly · hill / retest
+          <span><span class="sma-preview-chip">WTD preview — not a completed week</span></span>
+        </h2>
+        <div class="sma-weekly sma-chart" id="weeklyChart"></div>
+        <div class="sma-legend" style="margin-top:10px">
+          <span class="lg"><i class="ln"></i> weekly close (adjusted)</span>
+          <span class="lg"><i class="ln" style="border-top-color:var(--ath-sma20)"></i> SMA20</span>
+          <span class="lg"><i class="ln" style="border-top-color:var(--ath-sma50)"></i> SMA50 / TP zone</span>
+          <span class="lg"><i class="ln preview"></i> week-to-date preview</span>
+          <span class="sma-antilook">PREVIEW NEVER CHANGES STATE</span>
+        </div>
+        <div class="sma-colormap" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--site-border)">
+          <span class="cm"><i class="sw" style="background:var(--ath-price-up)"></i> 涨 weekly up · red</span>
+          <span class="cm"><i class="sw" style="background:var(--ath-price-down)"></i> 跌 weekly down · green</span>
+          <span class="cm" style="color:var(--site-text-4)">CN convention · U6 · separate from strategy P&amp;L</span>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <h2>Entry likelihood <span class="more" id="whyBand">why no percentage?</span></h2>
+          <div class="band-title" id="bandTitle" style="color:#67e8f9">SETUP FORMING</div>
+          <p style="font-size:12px;color:var(--site-text-3);line-height:1.6;margin:6px 0 12px">A qualitative band with the driving reason codes beside it. No fabricated probability is ever shown (§24.4 B).</p>
+          <div id="bandReasons"></div>
+          <div style="margin-top:14px">
+            <div class="kv"><div class="k">State chip</div><div class="v"><span class="sma-state setup" id="bandChip">SETUP</span> <span style="color:var(--site-text-4);font-size:11px">changes only after a completed weekly bar + after-close run</span></div></div>
+            <div class="kv"><div class="k">Adjustment basis</div><div class="v"><code id="basisVal">ADJUSTED_LAST · close scaling</code></div></div>
+            <div class="kv"><div class="k">Weekly bars</div><div class="v" id="barsVal">104 / 104 · source ib-weekly</div></div>
+            <div class="kv"><div class="k">Time anchor</div><div class="v">ISO week of Mon 2026-11-23 · stored Mon 00:00 UTC · ET sessions</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Path reading <span class="more" id="pathMore">shape, not a level</span></h2>
+          <div class="sma-chart" id="shapeChart"></div>
+          <div class="sma-axislabels">
+            <span>+3 ×ATR</span><span class="a-zero">SMA20 = 0</span><span>−2 ×ATR</span>
+            <span class="a-zone">SMA50 ZONE · TP zone</span>
+          </div>
+          <div class="c-pathrow" style="margin-top:10px">
+            <span class="sma-path">HILL_ABOVE_SMA20</span>
+            <span class="sma-path">FIRST_RETEST</span>
+            <span class="sma-path">SECOND_RALLY</span>
+          </div>
+          <p style="font-size:12px;color:var(--site-text-3);line-height:1.65;margin:12px 0 0">The decision is <b style="color:var(--site-text-2)">does this shape resemble shapes that worked before</b>. Sub-phases are first-class visual elements. There is no "SMA50 must break" pass/fail badge and no numeric verdict on a level (P0 / U2).</p>
+          <div class="tznote" style="margin-top:12px">G6 · All timestamps carry an explicit timezone and a "week of" label. Weekly bars are ISO weeks anchored to ET sessions and stored at Monday 00:00 UTC — the UI never implies a Sunday or local-time week start.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="honest" style="display:none"></div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Explicit data states <span class="more" id="stateMore">read the rule</span></h2>
+      <p style="font-size:12px;color:var(--site-text-3);line-height:1.6;margin:0">When the data layer cannot produce a trustworthy weekly series, the screen says so with a named code and the reason — it never silently drops the symbol and never renders raw <code>TRADES</code> prices disguised as adjusted. Switch "Fixture state" above to see each one.</p>
+    </div>
+  </main>
+</div>
+
+<script src="../shared/athena.js"></script>
+<script src="../shared/sma.js"></script>
+<script>
+(function () {
+  const A = window.Athena, S = window.AthenaSMA;
+  const BASE = S.fixtures.weekly;
+  const BANDS = {
+    NVDA: { label: "SETUP FORMING", color: "#67e8f9", chip: "setup", chipText: "SETUP",
+      reasons: ["HILL_ABOVE_SMA20", "FIRST_RETEST", "SMA20_SLOPE_POS_3W", "ADV_OK", "NO_EARNINGS_5D"],
+      basis: "ADJUSTED_LAST · close scaling", bars: "104 / 104 · source ib-weekly" },
+    CRWD: { label: "WATCH", color: "#93c5fd", chip: "watch", chipText: "WATCH",
+      reasons: ["NO_PRIOR_HILL", "SMA20_SLOPE_FLAT", "BORROW_UNKNOWN"],
+      basis: "ADJUSTED_LAST · close scaling", bars: "104 / 104 · source ib-weekly" },
+    SMCI: { label: "TRIGGERED", color: "#fbbf24", chip: "trig", chipText: "TRIGGERED",
+      reasons: ["RE_TEST_FAILED_SECOND_RALLY", "GRIND_AROUND_SMA20", "ADV_OK", "EARNINGS_5D_CLEAR"],
+      basis: "ADJUSTED_LAST · close scaling", bars: "104 / 104 · source ib-weekly" }
+  };
+  const HONEST = {
+    history_short: ["HISTORY_SHORT", "Not enough weekly history",
+      "IBKR returned 31 of the required 104 weekly bars for this symbol. The hill and the SMA20 slope(3w) cannot be established from a truncated series, so no entry band and no case frame are produced. The symbol is recorded on screen E as watch_only, not silently dropped."],
+    adjustment_unavailable: ["ADJUSTMENT_UNAVAILABLE", "Adjusted close unavailable",
+      "The ADJUSTED_LAST scaling field is missing for one or more bars. Rather than mixing raw TRADES closes with adjusted closes, the weekly series is withheld entirely: `adjustment_unavailable` implies `no_data`. No chart, no band, no fabricated value."],
+    data_mismatch: ["DATA_MISMATCH", "Weekly / daily cross-check failed",
+      "The IBKR weekly bars and the ISO weekly aggregate of the 1y daily bars disagree beyond tolerance. The discrepancy is surfaced as a named state with both sources shown; no verdict is emitted until the mismatch is resolved."],
+    no_data: ["NO_DATA", "No bars returned",
+      "No weekly or daily bars were returned for this symbol in the current run. The screen shows the last successful run timestamp and the reason instead of an infinite spinner or a stale chart."]
+  };
+
+  function variant(sym) {
+    const k = sym === "CRWD" ? 1.15 : sym === "SMCI" ? -0.85 : 0;
+    const sh = function (a) { return a.map(function (v, i) { return v + k + Math.sin(i * 0.7 + k) * 0.5; }); };
+    return { closes: sh(BASE.closes), sma20: sh(BASE.sma20), sma50: sh(BASE.sma50), preview: BASE.preview + k };
+  }
+  function shapeFor(sym) {
+    const c = S.fixtures.cases.filter(function (x) { return x.sym === sym; })[0] || S.fixtures.cases[0];
+    return S.frame({ observed: c.observed, subphases: c.subphases, triggerIdx: c.triggerIdx, preview: true });
+  }
+  function renderHealthy(sym) {
+    const b = BANDS[sym];
+    document.getElementById("weeklyChart").innerHTML = S.weekly(variant(sym));
+    document.getElementById("shapeChart").innerHTML = shapeFor(sym);
+    const t = document.getElementById("bandTitle"); t.textContent = b.label; t.style.color = b.color;
+    const chip = document.getElementById("bandChip");
+    chip.className = "sma-state " + b.chip; chip.textContent = b.chipText;
+    document.getElementById("basisVal").textContent = b.basis;
+    document.getElementById("barsVal").textContent = b.bars;
+    document.getElementById("bandReasons").innerHTML = b.reasons.map(function (r) {
+      const cls = r.indexOf("UNKNOWN") >= 0 ? " unknown" : (r.indexOf("EARNINGS") >= 0 || r.indexOf("NO_PRIOR") >= 0 ? " block" : "");
+      return '<span class="sma-reason' + cls + '">' + r + "</span>";
+    }).join("");
+  }
+  function renderHonest(key) {
+    const h = HONEST[key];
+    document.getElementById("honest").innerHTML = '<div class="sma-honest">' +
+      '<div class="h-code">' + h[0] + "</div>" +
+      '<div class="h-title">' + h[1] + "</div>" +
+      '<div class="h-desc">' + h[2] + "</div>" +
+      '<div class="h-progress"><div class="h-num"><span>LAST SUCCESSFUL RUN</span><span>2026-11-29 16:05 ET</span></div>' +
+      '<div class="h-bar"><i style="width:0%"></i></div>' +
+      '<div class="h-num"><span>WEEKLY SERIES</span><span>WITHHELD · NO FABRICATION</span></div></div>' +
+    "</div>";
+  }
+  let sym = "NVDA", state = "ok";
+  function apply() {
+    const ok = state === "ok";
+    document.getElementById("healthy").style.display = ok ? "" : "none";
+    document.getElementById("honest").style.display = ok ? "none" : "";
+    if (ok) renderHealthy(sym); else renderHonest(state);
+  }
+  renderHonest("history_short"); apply();
+  document.getElementById("symSeg").addEventListener("click", function (e) {
+    const b = e.target.closest("button"); if (!b) return;
+    sym = b.dataset.sym;
+    this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    apply();
+  });
+  document.getElementById("stateSeg").addEventListener("click", function (e) {
+    const b = e.target.closest("button"); if (!b) return;
+    state = b.dataset.s;
+    this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    apply();
+  });
+  document.getElementById("whyBand").addEventListener("click", function () {
+    A.panel({ title: "Why no percentage? · §24.4 B", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">A percentage would imply a calibrated probability the engine does not produce. Entry likelihood is a <b>qualitative band</b> — watch / setup forming / triggered — with the driving reason codes beside it. Confidence and dispersion live on screen C, always visible, never hidden (I7).</p>' });
+  });
+  document.getElementById("pathMore").addEventListener("click", function () {
+    A.panel({ title: "Shape, not a level · P0 / U2", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">The primary object is the <b>shape of the price path</b>: hill forming above SMA20, the retest, the second rally that fails (RE_TEST), the grind around the line (GRIND), and the path down toward the SMA50 zone. Numbers are a secondary annotation layer. No rigid numeric threshold comparison and no pass/fail badge on a level.</p>' });
+  });
+  document.getElementById("stateMore").addEventListener("click", function () {
+    A.toast("Explicit states", "unknown ≠ false · withheld ≠ dropped · §22 R2–R3, R6–R7", "info");
+  });
+})();
+</script>
+</body>
+</html>

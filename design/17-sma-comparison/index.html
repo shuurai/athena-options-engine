@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena SMA · C · Comparison</title>
+<link rel="stylesheet" href="../shared/console.css">
+<link rel="stylesheet" href="../shared/sma.css">
+<style>
+  .fxseg { display: flex; gap: 6px; }
+  .fxseg button {
+    padding: 5px 10px; font: 10.5px var(--font-mono); background: transparent;
+    border: 1px solid var(--site-border-strong); color: var(--site-text-3); cursor: pointer; transition: .12s;
+  }
+  .fxseg button:hover { border-color: var(--site-primary); color: var(--site-primary); }
+  .fxseg button.on { background: #101c33; border-color: var(--site-primary); color: #93c5fd; }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .bar .lb { font: 10px var(--font-mono); color: var(--site-text-4); text-transform: uppercase; letter-spacing: .06em; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .metrics .m { border: 1px solid var(--site-border); background: #0b0e13; padding: 9px 10px; }
+  .metrics .mk { font: 9px var(--font-mono); color: var(--site-text-4); text-transform: uppercase; letter-spacing: .05em; }
+  .metrics .mv { font: 600 13px var(--font-mono); color: var(--site-text-2); margin-top: 3px; }
+  @media (max-width: 1100px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  .breakdown td:last-child { text-align: right; font-family: var(--font-mono); }
+  .lv { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body class="console">
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><div class="mark">A</div><div><b>Athena</b><span>sma-weekly-v1</span></div></div>
+    <a href="../01-cockpit-overview/index.html">Ops home</a>
+    <div class="nav-group">SMA workspace</div>
+    <a class="sma-link" href="../15-sma-cockpit/index.html">A · Cockpit</a>
+    <a class="sma-link" href="../16-sma-current-week/index.html">B · Current week</a>
+    <a class="sma-link active" href="./index.html">C · Comparison</a>
+    <a class="sma-link" href="../18-sma-library/index.html">D · Case library</a>
+    <a class="sma-link" href="../19-sma-universe/index.html">E · Universe</a>
+    <a class="sma-link" href="../20-sma-trade-request/index.html">F · Trade request</a>
+    <div class="foot">GHOST-CAR · CORE ASSET<br>IDENTICAL AXES · NO LOOK-AHEAD</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Case comparison <span style="font:11px var(--font-mono);color:var(--site-text-4);font-weight:400">C · ghost-car canvas</span></h1>
+        <p>Does this live case's shape resemble the cases that worked? Live case on top, Top-10 library cases below on <b style="color:var(--site-text-2)">exactly the same frame window and axes</b>, with their future frames drawn as dashed ghosts.</p>
+      </div>
+      <div class="chips">
+        <span class="chip info"><span class="dot"></span><span id="symChip">NVDA</span> · CASE DAY <span id="dayChip">6</span></span>
+        <span class="chip warn"><span class="dot"></span>FUTURES ARE FORECAST AIDS</span>
+        <span class="chip"><span class="dot"></span>NO DOLLAR AXES</span>
+      </div>
+    </div>
+
+    <div class="sma-fixture">
+      <span class="fx-dot"></span>
+      <b>IDEATION FIXTURE</b> — not live account data · no engine calls · booklet 16 §24
+      <span class="fx-rule">Case frames are ATR-relative · §6 / §24.4 C</span>
+    </div>
+
+    <div class="bar">
+      <span class="lb">Library state</span>
+      <div class="fxseg" id="stateSeg">
+        <button class="on" data-s="ready">library ready · Top-10</button>
+        <button data-s="cold">cold start · insufficient_library</button>
+      </div>
+      <span style="margin-left:auto;font:10px var(--font-mono);color:var(--site-text-4)">MOTION: new frame via SSE only · no fake motion (I6)</span>
+    </div>
+
+    <div id="ready">
+      <div class="sma-live">
+        <div class="l-head">
+          <div class="lv"><h3 id="liveTitle">LIVE · NVDA</h3><span class="sma-state trig">TRIGGERED</span><span class="sma-path">RE_TEST</span></div>
+          <div class="lv"><span class="sma-conf mid"><span class="bars">▮▮▯</span> MATCH_CONFIDENCE MID</span>
+            <button class="btn ghost" style="padding:5px 10px;font-size:11px" id="numbersBtn">per-frame numbers ↗</button></div>
+        </div>
+        <div class="sma-chart" style="background:#0a101c" id="liveFrame"></div>
+        <div class="sma-axislabels">
+          <span>+3 ×ATR</span><span class="a-zero">SMA20 = 0</span><span>−2 ×ATR</span>
+          <span class="a-zone">horizontal band = SMA50 ZONE</span>
+          <span class="a-zone">vertical band = RE_TEST / GRIND</span>
+          <span class="a-t0">amber dash = T0</span>
+        </div>
+        <div class="sma-legend" style="margin-top:10px">
+          <span class="lg"><i class="ln"></i> solid = observed past</span>
+          <span class="lg"><i class="ln dash"></i> dashed = library future</span>
+          <span class="lg"><i class="ln preview"></i> hollow = week-to-date preview</span>
+          <span class="sma-antilook">LIBRARY FUTURES NEVER INFLUENCE THE MATCH</span>
+        </div>
+      </div>
+
+      <div class="sma-scrub" style="margin:12px 0">
+        <span class="sc-label">Frame scrubber · case day</span>
+        <input type="range" id="scrub" min="-7" max="2" value="2" step="1">
+        <span class="sc-val" id="scrubVal">DAY +2</span>
+        <span class="sc-label" style="margin-left:6px">T0 = TRIGGERED anchor · negative = pre-trigger</span>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <h2>Top-10 historical cases <span class="more" id="ghostMore">identical axes rule</span></h2>
+        <div class="sma-legend" style="margin-bottom:10px">
+          <span class="lg"><i class="ln"></i> first N frames used for the match</span>
+          <span class="lg"><i class="ln dash"></i> N+1 … completion = GTA-style ghost car</span>
+          <span class="sma-antilook">DASHED FUTURE AT FIXED ~35% OPACITY · NEVER SCORED</span>
+        </div>
+        <div class="sma-ghosts" id="ghosts"></div>
+      </div>
+
+      <div class="grid cols-2" style="margin-bottom:14px">
+        <div class="card">
+          <h2>Similarity score breakdown <span class="more">always shown · I7</span></h2>
+          <table class="data breakdown"><tbody>
+            <tr><td>Per-frame normalized distance (ATR-relative)</td><td>0.087</td></tr>
+            <tr><td>Recency weights (later frames ↑)</td><td>× 1.24</td></tr>
+            <tr><td>Trigger-adjacent double weight (T0 ± 2)</td><td>× 2.00</td></tr>
+            <tr><td>Path sub-phase agreement (RE_TEST / GRIND)</td><td>+ 0.06</td></tr>
+            <tr><td><b>Top-1 score · C-0143 (CRWD)</b></td><td><b style="color:#93c5fd">0.91</b></td></tr>
+            <tr><td>match_confidence = Top-1 − Top-2 separation</td><td>0.04 · MID</td></tr>
+          </tbody></table>
+          <p style="font-size:11.5px;color:var(--site-text-3);line-height:1.6;margin:10px 0 0">No dollar amounts appear on the comparison axes. Cross-symbol comparison uses ATR / percentage-relative vectors so a $20 stock and a $500 stock are comparable (I5 / §6.2).</p>
+        </div>
+        <div class="card sma-fan">
+          <h2>Forecast fan · 5 / 50 / 95 <span class="more">never a single line</span></h2>
+          <div id="fanChart"></div>
+          <div class="metrics" style="margin-top:10px">
+            <div class="m"><div class="mk">T → SMA50 (median / IQR)</div><div class="mv">6w / 4–9w</div></div>
+            <div class="m"><div class="mk">Expected RE_TEST / GRIND</div><div class="mv">1.3 / 0.7</div></div>
+            <div class="m"><div class="mk">R-multiple distribution</div><div class="mv">+1.8R (IQR 1.2–2.4)</div></div>
+            <div class="m"><div class="mk">MAE-derived stop</div><div class="mv">−2.1 × ATR</div></div>
+          </div>
+          <p style="font-size:11.5px;color:var(--site-text-3);line-height:1.6;margin:10px 0 0">Expected holding period 5–11w · MAE distribution shown with dispersion, not a point estimate. Confidence <span class="sma-conf mid">▮▮▯ MID</span> is displayed, never hidden (§5.4 / §8).</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="cold" style="display:none"></div>
+  </main>
+</div>
+
+<script src="../shared/athena.js"></script>
+<script src="../shared/sma.js"></script>
+<script>
+(function () {
+  const A = window.Athena, S = window.AthenaSMA;
+  const q = new URLSearchParams(location.search);
+  const sym = q.get("sym") || "NVDA", day = q.get("day") || "6";
+  document.getElementById("symChip").textContent = sym;
+  document.getElementById("dayChip").textContent = day;
+  document.getElementById("liveTitle").textContent = "LIVE · " + sym;
+
+  const live = S.fixtures.cases.filter(function (c) { return c.sym === sym; })[0] || S.fixtures.cases[0];
+  const anchor = live.triggerIdx != null ? live.triggerIdx : 0;
+  const N = live.observed.length;
+  const minDay = -anchor, maxDay = N - 1 - anchor;
+  const scrub = document.getElementById("scrub");
+  scrub.min = minDay; scrub.max = maxDay; scrub.value = maxDay;
+
+  function dayLabel(d) { return d > 0 ? "DAY +" + d : (d === 0 ? "DAY 0 · T0" : "DAY " + d); }
+  function sliceTo(arr, d) { return arr.slice(0, Math.max(1, anchor + d + 1)); }
+
+  function renderLive(d) {
+    const obs = sliceTo(live.observed, d);
+    document.getElementById("liveFrame").innerHTML = S.frame({
+      observed: obs, triggerIdx: live.triggerIdx, subphases: live.subphases,
+      preview: true, zipper: true
+    });
+    document.getElementById("scrubVal").textContent = dayLabel(d);
+  }
+  function renderGhosts(d) {
+    document.getElementById("ghosts").innerHTML = S.fixtures.library.map(function (c) {
+      const obs = sliceTo(c.observed, d);
+      return '<div class="sma-ghostcard" data-id="' + c.id + '">' +
+        '<div class="g-head"><span class="g-id">' + c.id + '</span><span class="g-score">' + c.score.toFixed(2) + '</span></div>' +
+        '<div class="sma-chart" style="padding:4px 5px">' + S.frame({
+          observed: obs, future: c.future, zipper: true, axis: false, compact: true
+        }) + '</div>' +
+        '<div class="g-meta"><span>' + c.sym + " · " + c.outcome + '</span><span>' + c.path + "</span></div>" +
+      "</div>";
+    }).join("");
+    document.querySelectorAll(".sma-ghostcard").forEach(function (el) {
+      el.addEventListener("click", function () {
+        const c = S.fixtures.library.filter(function (x) { return x.id === el.dataset.id; })[0];
+        A.panel({ title: c.id + " · full historical path", body:
+          '<div class="sma-chart" style="margin-bottom:12px">' + S.frame({ observed: c.observed, future: c.future, zipper: true }) + '</div>' +
+          '<div class="sma-axislabels" style="margin:-6px 0 12px"><span>+3 ×ATR</span><span class="a-zero">SMA20 = 0</span><span>−2 ×ATR</span><span class="a-zone">horizontal band = SMA50 ZONE</span></div>' +
+          '<div class="metrics"><div class="m"><div class="mk">Outcome</div><div class="mv">' + c.outcome + '</div></div>' +
+          '<div class="m"><div class="mk">Duration</div><div class="mv">' + c.dur + '</div></div>' +
+          '<div class="m"><div class="mk">Path</div><div class="mv">' + c.path + '</div></div>' +
+          '<div class="m"><div class="mk">Environment</div><div class="mv">' + c.env + '</div></div></div>' +
+          '<p style="font-size:12px;line-height:1.6;color:var(--site-text-3);margin-top:12px">Dashed tail = what happened after case day N. It is a <b style="color:var(--site-text-2)">forecast aid for the eye only</b> and is excluded from the similarity match (I2). Open the <a href="../18-sma-library/index.html" style="color:var(--site-primary)">case library →</a> for labels and conditional-stat drift.</p>' });
+      });
+    });
+  }
+  function renderFan() {
+    const p50 = [0.2, -0.3, -0.8, -1.3, -1.7];
+    const p95 = [0.9, 0.7, 0.3, -0.2, -0.6];
+    const p05 = [-0.4, -1.2, -1.9, -2.3, -2.6];
+    document.getElementById("fanChart").innerHTML = S.fan({ p05: p05, p50: p50, p95: p95, labels: ["d0", "+1w", "+2w", "+3w", "+4w"] });
+  }
+  function renderCold() {
+    document.getElementById("cold").innerHTML = '<div class="sma-honest">' +
+      '<div class="h-code">INSUFFICIENT_LIBRARY</div>' +
+      '<div class="h-title">Not enough completed cases to compare</div>' +
+      '<div class="h-desc">The 50 completed-case similarity gate (D5) is not met. <b style="color:var(--site-text-2)">No Top-10 is fabricated</b>, no ghost futures are drawn, and no confidence is emitted. Cold start is the common case for weeks, so it is a designed first-class state, not an afterthought (G9 / U4).</div>' +
+      '<div class="h-progress"><div class="h-num"><span>COMPLETED CASES</span><span>34 / 50</span></div>' +
+      '<div class="h-bar"><i style="width:68%"></i></div>' +
+      '<div class="h-num"><span>TIER-4 WATCH → ACTIVE GATE</span><span>34 / 100</span></div>' +
+      '<div class="h-bar"><i style="width:34%;background:#fbbf24"></i></div>' +
+      '<div class="h-num"><span>WHAT WILL APPEAR AT 50</span><span>TOP-10 + FAN + BREAKDOWN</span></div></div>' +
+    '</div>';
+  }
+
+  renderLive(maxDay); renderGhosts(maxDay); renderFan(); renderCold();
+  scrub.addEventListener("input", function () {
+    const d = parseInt(this.value, 10);
+    renderLive(d); renderGhosts(d);
+  });
+  document.getElementById("stateSeg").addEventListener("click", function (e) {
+    const b = e.target.closest("button"); if (!b) return;
+    this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    const cold = b.dataset.s === "cold";
+    document.getElementById("ready").style.display = cold ? "none" : "";
+    document.getElementById("cold").style.display = cold ? "" : "none";
+  });
+  document.getElementById("numbersBtn").addEventListener("click", function () {
+    A.panel({ title: "Per-frame numbers · opened on demand", body:
+      '<p style="font-size:12px;color:var(--site-text-3);line-height:1.6">The shape is never replaced by this drawer (P0). Values below are normalized vectors at case day ' + day + '.</p>' +
+      '<table class="data breakdown" style="margin-top:10px"><tbody>' +
+      '<tr><td>normalized vector (close − SMA20) / ATR</td><td>+0.42</td></tr>' +
+      '<tr><td>weekly SMA20 / SMA50</td><td>104.2 / 96.8</td></tr>' +
+      '<tr><td>SMA20 slope(3w)</td><td>+0.8% / wk</td></tr>' +
+      '<tr><td>path sub-phase</td><td>RE_TEST</td></tr>' +
+      '<tr><td>adjustment_basis</td><td>ADJUSTED_LAST</td></tr>' +
+      '<tr><td>preview flag</td><td>true (WTD)</td></tr>' +
+      '</tbody></table>' });
+  });
+  document.getElementById("ghostMore").addEventListener("click", function () {
+    A.panel({ title: "Identical axes rule · §6.4 / G3", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">Every frame — live and all ten library cards — renders on one canonical <code>viewBox="0 0 300 110"</code> with one fixed ATR-relative domain (−2.6 … +3.2) and one fixed 24-frame window. Ghost opacity is frozen at 0.35 with a <code>5 4</code> dash. This is what makes the shapes visually comparable instead of merely decorative.</p>' });
+  });
+})();
+</script>
+</body>
+</html>

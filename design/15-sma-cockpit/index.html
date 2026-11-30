@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena SMA · A · Cockpit</title>
+<link rel="stylesheet" href="../shared/console.css">
+<link rel="stylesheet" href="../shared/sma.css">
+<style>
+  .grp { margin: 20px 0 10px; display: flex; align-items: center; gap: 10px; }
+  .grp .gl { font: 700 10.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--site-text-2); }
+  .grp .gc { font: 10px var(--font-mono); color: var(--site-text-4); }
+  .grp .gr { flex: 1; height: 1px; background: var(--site-border); }
+  .statebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .fxseg { display: flex; gap: 6px; }
+  .fxseg button {
+    padding: 5px 10px; font: 10.5px var(--font-mono); background: transparent;
+    border: 1px solid var(--site-border-strong); color: var(--site-text-3); cursor: pointer; transition: .12s;
+  }
+  .fxseg button:hover { border-color: var(--site-primary); color: var(--site-primary); }
+  .fxseg button.on { background: #101c33; border-color: var(--site-primary); color: #93c5fd; }
+  .rt-note { margin-left: auto; font: 10px var(--font-mono); color: var(--site-text-4); }
+</style>
+</head>
+<body class="console">
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><div class="mark">A</div><div><b>Athena</b><span>sma-weekly-v1</span></div></div>
+    <a href="../01-cockpit-overview/index.html">Ops home</a>
+    <div class="nav-group">SMA workspace</div>
+    <a class="sma-link active" href="./index.html">A · Cockpit</a>
+    <a class="sma-link" href="../16-sma-current-week/index.html">B · Current week</a>
+    <a class="sma-link" href="../17-sma-comparison/index.html">C · Comparison</a>
+    <a class="sma-link" href="../18-sma-library/index.html">D · Case library</a>
+    <a class="sma-link" href="../19-sma-universe/index.html">E · Universe</a>
+    <a class="sma-link" href="../20-sma-trade-request/index.html">F · Trade request</a>
+    <div class="foot">SHAPE FIRST · NUMBERS SECOND<br>LAST DAILY RUN 2026-11-29 16:05 ET</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>SMA cockpit <span style="font:11px var(--font-mono);color:var(--site-text-4);font-weight:400">A · live case board</span></h1>
+        <p>What is happening across live cases right now. One card per symbol in WATCH / SETUP / TRIGGERED / IN_TRADE — IDLE symbols get no card. The hill / retest shape is the primary object; numbers are a secondary rail.</p>
+      </div>
+      <div class="chips">
+        <span class="chip info"><span class="dot"></span>6 OPEN CASES</span>
+        <span class="chip"><span class="dot"></span>LAST RUN 16:05 ET</span>
+        <span class="chip ok"><span class="dot"></span>EVENT FABRIC LIVE</span>
+      </div>
+    </div>
+
+    <div class="sma-fixture">
+      <span class="fx-dot"></span>
+      <b>IDEATION FIXTURE</b> — not live account data · no engine calls · booklet 16 §24
+      <span class="fx-rule">Shape-first review artifact · round 1</span>
+    </div>
+
+    <div class="grid cols-3" style="margin-bottom:6px">
+      <div class="card stat"><div class="label">Open cases / compact mode</div><div class="value">6</div><div class="meta">group by state · compact at &gt; 12 cards (G2)</div></div>
+      <div class="card stat"><div class="label">Library readiness</div><div class="value" style="color:#fbbf24">34 / 50</div><div class="meta">completed cases · similarity gate not met (D5)</div></div>
+      <div class="card stat"><div class="label">Portfolio heat used</div><div class="value">2.1%</div><div class="meta">across 3 accounts · 1% NAV per signal</div></div>
+    </div>
+
+    <div class="statebar">
+      <span style="font:10px var(--font-mono);color:var(--site-text-4);text-transform:uppercase;letter-spacing:.06em">Fixture state</span>
+      <div class="fxseg" id="stateSeg">
+        <button class="on" data-s="active">active board</button>
+        <button data-s="empty">no open cases</button>
+      </div>
+      <span class="rt-note">MOTION: SSE / Iris events only · no idle loops (I6 / §24.6)</span>
+    </div>
+
+    <div id="board"></div>
+    <div id="empty" style="display:none"></div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Colour &amp; line semantics <span class="more" id="legendMore">why two palettes?</span></h2>
+      <div class="sma-colormap">
+        <span class="cm"><i class="sw" style="background:var(--ath-price-up)"></i> 涨 price up · red</span>
+        <span class="cm"><i class="sw" style="background:var(--ath-price-down)"></i> 跌 price down · green</span>
+        <span class="cm"><i class="sw" style="background:var(--ath-pnl-gain)"></i> strategy P&amp;L gain · violet</span>
+        <span class="cm"><i class="sw" style="background:var(--ath-pnl-loss)"></i> strategy P&amp;L loss · amber</span>
+      </div>
+      <p style="font-size:11.5px;color:var(--site-text-3);margin:12px 0 0;line-height:1.6">Price direction follows the CN convention (U6). Strategy P&amp;L uses a separate palette so "green" never means both "price fell" and "we made money". Existing tokens used by canvases 01–14 are untouched.</p>
+    </div>
+  </main>
+</div>
+
+<script src="../shared/athena.js"></script>
+<script src="../shared/sma.js"></script>
+<script>
+(function () {
+  const A = window.Athena, S = window.AthenaSMA;
+  const board = document.getElementById("board"), empty = document.getElementById("empty");
+  const ORDER = [
+    ["trig", "TRIGGERED", "entry signal at SMA20 — verbal AI note on screen F"],
+    ["setup", "SETUP", "hill forming / first retest — case not yet opened"],
+    ["intrade", "IN_TRADE", "short stock open — every exit needs its own approval"],
+    ["watch", "WATCH", "watching the shape — no case opened"]
+  ];
+  const CONF = { low: ["▮▯▯", "LOW"], mid: ["▮▮▯", "MID"], high: ["▮▮▮", "HIGH"] };
+
+  function confChip(c) {
+    const b = CONF[c.conf] || CONF.low;
+    return '<span class="sma-conf ' + c.conf + '"><span class="bars">' + b[0] + "</span> " + b[1] + "</span>";
+  }
+  function flags(c) {
+    if (!c.flags.length) return "";
+    return c.flags.map(function (f) {
+      return '<span class="sma-reason' + (f.indexOf("UNKNOWN") >= 0 ? " unknown" : "") + '">' + f + "</span>";
+    }).join("");
+  }
+  function card(c) {
+    return '<div class="sma-case" data-sym="' + c.sym + '" data-day="' + c.day + '">' +
+      '<div class="c-head"><div class="c-sym">' + c.sym + "<small>" + c.name + "</small></div>" +
+        '<div class="c-day">CASE DAY<br><b style="color:var(--site-text)">' + c.day + "</b></div></div>" +
+      '<div style="margin:9px 0 2px"><span class="sma-state ' + c.state + '">' + c.stateLabel + "</span></div>" +
+      '<div class="c-shape sma-chart">' + S.spark(c) + "</div>" +
+      '<div class="c-pathrow"><span class="sma-path">' + c.path + "</span>" + confChip(c) + "</div>" +
+      '<div class="c-rail">' +
+        '<div><div class="k">T → SMA50</div><div class="v">' + c.tt + "</div></div>" +
+        '<div><div class="k">TP zone</div><div class="v">' + c.tp + "</div></div>" +
+        '<div><div class="k">Exp R / heat</div><div class="v">' + c.r + " · " + c.heat + "</div></div>" +
+      "</div>" +
+      (c.flags.length ? '<div class="c-flags">' + flags(c) + "</div>" : "") +
+    "</div>";
+  }
+  function renderBoard() {
+    board.innerHTML = ORDER.map(function (g) {
+      const rows = S.fixtures.cases.filter(function (c) { return c.state === g[0]; });
+      if (!rows.length) return "";
+      return '<div class="grp"><span class="gl">' + g[1] + '</span><span class="gc">' + rows.length +
+        (rows.length > 1 ? " cases" : " case") + " · " + g[2] + '</span><span class="gr"></span></div>' +
+        '<div class="sma-cards">' + rows.map(card).join("") + "</div>";
+    }).join("");
+    board.querySelectorAll(".sma-case").forEach(function (el) {
+      el.addEventListener("click", function () {
+        const u = "../17-sma-comparison/index.html?sym=" + encodeURIComponent(el.dataset.sym) + "&day=" + el.dataset.day;
+        A.toast("Open comparison", el.dataset.sym + " · case day " + el.dataset.day + " → screen C", "info");
+        setTimeout(function () { location.href = u; }, 550);
+      });
+    });
+  }
+  function renderEmpty() {
+    empty.innerHTML = '<div class="sma-honest">' +
+      '<div class="h-code">NO_OPEN_CASES</div>' +
+      '<div class="h-title">No open cases right now</div>' +
+      '<div class="h-desc">IDLE symbols are not shown here — they live on screen E with their reason codes. This state is deliberately designed, not a blank grid. State chips change only after a completed weekly bar and the after-close daily run, never on a week-to-date preview.</div>' +
+      '<div class="h-progress"><div class="h-num"><span>LAST DAILY RUN</span><span>2026-11-29 16:05 ET</span></div>' +
+      '<div class="h-bar"><i style="width:100%"></i></div>' +
+      '<div class="h-num"><span>NEXT AFTER-CLOSE RUN</span><span>2026-11-30 16:05 ET</span></div></div>' +
+    "</div>";
+  }
+  renderBoard(); renderEmpty();
+  document.getElementById("stateSeg").addEventListener("click", function (e) {
+    const b = e.target.closest("button"); if (!b) return;
+    this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    const isEmpty = b.dataset.s === "empty";
+    board.style.display = isEmpty ? "none" : "";
+    empty.style.display = isEmpty ? "" : "none";
+  });
+  document.getElementById("legendMore").addEventListener("click", function () {
+    A.panel({ title: "Why two palettes? · G4 / U6", body:
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">The repo tokens <code>--ath-up</code> (green) / <code>--ath-down</code> (red) follow the <b>US</b> convention and are used by canvases 01–14. For a Chinese-user console the convention is <b>涨红跌绿</b> (up red, down green). Rendering price with the old tokens would show direction backwards.</p>' +
+      '<p style="font-size:12.5px;line-height:1.6;color:var(--site-text-2)">We add <code>--ath-price-up</code> / <code>--ath-price-down</code> for price, and a <b>separate</b> P&amp;L palette (<code>--ath-pnl-gain</code> / <code>--ath-pnl-loss</code>) so a green candle and a green profit are never the same colour. Old tokens stay untouched.</p>' });
+  });
+})();
+</script>
+</body>
+</html>
