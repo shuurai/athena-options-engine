@@ -49,3 +49,16 @@ The "Path reading" case frame now plots **% distance from SMA20** on a fixed wid
 volatility-honest view — but its moving averages now follow Finviz colours (SMA20 white,
 SMA50 orange), so the two charts speak the same MA language. The fan chart is no longer
 ATR-labelled; it uses the same percent unit. ATR stays only in risk maths (stops / sizing).
+
+## SMA20 hurdle stays on top (§30 / R3a, `C-20261201-2`)
+Two fixes here, because this screen carries **two different charts**. The "Path reading"
+percent case frame now paints the white SMA20 line **after** the bars (continuous, 2px,
+never buried), with a `≥ +1.5%` wick gap on non-retest bars and a steeper, shallower
+retest cut. The **2y price-space weekly hero** above was the most visible offender: its
+SMA20 sat at `close − 4` and wove straight through the red/green candles. `weeklyFixture()`
+now puts SMA20 at `close − 11 ± 0.6` and SMA50 at `close − 20 ± 0.8`, leaving a measured
+**≥10.3px** gap below even the tallest candle body and ≥16.5px between the two MAs
+(an earlier `close − 6.5` pass still grazed the candles and was widened). The MAs are
+still drawn over the candles so they stay visible; `variant(sym)` shifts all three series
+by the same amount, so the gap holds for NVDA / CRWD / SMCI. The WTD PREVIEW bar stays
+hollow and dashed (I3).

@@ -1997,3 +1997,139 @@ Measured at the end of `C-20261201-1` (full detail in `logs/2026-12-01.md`):
 
 `.cursor/` and `docs/partnerships/` remain excluded. §24 stays `CONSOLIDATED, NOT APPROVED`;
 this batch is a design-fixture refinement and does **not** authorise S1 implementation.
+
+> **Amended by §30 (`C-20261201-2`, 2026-12-01).** The percentage normaliser, wide
+> domain, Finviz colours and the bar-stack-as-hurdle *fixture data* above are all kept.
+> What §29 did **not** do — and what §30 / R3a corrects — is the *paint order* (SMA20
+> must be emitted after the bars so it is never occluded), a visible wick gap for
+> non-retest bars, and the screen-B price-space 2y weekly chart, whose MA lines still
+> wove through the candles. §29's verification block remains a truthful record of what
+> was measured at the time; §30.7 holds the corrected measurements.
+
+---
+
+## 30. Bars must not cover the SMA20 hurdle (2026-12-01, `C-20261201-2`)
+
+### 30.1 Operator challenge
+
+> "Where did you do `Hurdle geometry rewritten:`? In a lot of the diagrams like NVDA i am
+> still seeing the bar overlapped or covering the sma20 line."
+
+### 30.2 Honest answer — what `C-20261201-1` actually changed, and what it did not
+
+"Hurdle geometry rewritten" was a line in the **chat summary**, not a file or a section
+heading. The change itself lived in `design/shared/sma.js`:
+
+| Where | What changed in §29 |
+| --- | --- |
+| `GEO` / `DOMAIN` (top of file) | `300×110 → 300×150`, `−2.6…+3.2 ATR → −25%…+40% percent` |
+| `PATH` (fixture, ~line 283) | one canonical 24-week percent shape: hill → 2-week pierce → second rally |
+| `frame()` OHLC loop (~lines 124–146) | wick / body lengths rescaled from ATR fractions to percent points |
+
+That is a **fixture data change only**. It moved the *numbers* so the bar stack peaks at
++30% and two weeks dip to −1.2% / −2.4%. It did **not** change three things that make bars
+look like they sit on the line, and the operator is right:
+
+1. **Paint order in `frame()`.** The white SMA20 `<line>` was emitted **before**
+   `<g class="sma-bars">`. SVG paints in document order, so every bar or wick that reaches
+   the line is drawn **on top of it** and literally covers it. On the small cockpit sparkline
+   and the "Path reading" card, the white line reads as broken / buried where the descent
+   bars land.
+2. **Wick lows were unbounded.** Each bar's wick extends `1.6–3.6` percentage points below
+   its body. With `−25…+40` squeezed into a short card, a bar closing at `+3%` has a wick
+   reaching `−0.6%`, so several *non-retest* bars still graze/cross the line. The §29 guard
+   only bounded the count of such touches (≤4) — it never required a visible gap.
+3. **Screen B's 2y price-space weekly chart (defaults to NVDA).** `weeklyFixture()` sets
+   `sma20 = close − 4 ± 1.2` while a weekly bar body spans up to ~3.4 price units, and
+   `weekly()` paints the white SMA20 path **over** the candles. The white line therefore
+   weaves straight through the red/green bars for the whole 2 years — the single most
+   visible instance of the complaint, and it was never in scope of §29's case-frame work.
+
+### 30.3 Ruling R3a
+
+1. **The hurdle is never occluded.** In `frame()`, SMA20 is emitted **after** the bars group
+   (before the observed path). A piercing bar is then visibly *bisected* by a continuous
+   white line — the "cut through the top of the hurdle" — instead of hiding it. Stroke
+   `1.6 → 2.0px` so it survives at sparkline size.
+2. **A visible gap for non-retest bars.** A bar whose close is above the hurdle keeps its
+   wick low at **≥ +1.5%** (a deliberate floor, ~2.6px at full frame height). Only bars
+   whose close is `≤ 0` — the 2 designated retest weeks — may extend below the line.
+   These are ideation fixtures, so shaping the OHLC to express the strategy's hurdle is
+   legitimate; it is not real market data being altered.
+3. **The cut is shallow and the descent steeper.** `PATH` retest goes
+   `22 → 14 → 5 → −0.8 → −1.6 → 1 …` instead of lingering at `17 → 10 → 3 → −1.2 → −2.4`.
+   Fewer bars hover near zero, and both piercing bars are shallow (no deep break).
+4. **Screen B's price-space hero becomes a real hurdle too.** `weeklyFixture()` moves
+   SMA20 to `close − 11 ± 0.6` and SMA50 to `close − 20 ± 0.8`. SMA20 sits clearly below
+   the weekly candle bodies (a support/hurdle) and SMA50 sits clearly below SMA20 (the
+   longer, later wave) — neither line weaves through the price bars. `weekly()` keeps
+   drawing the MAs over the candles so they stay visible.
+   The gap is **measured on the emitted SVG in pixels**, not in price units, because
+   price units are meaningless against an auto-scaled domain. Two widths were tried
+   before this one landed: §29's original `close − 4` put the white line *through* the
+   candles (measurable min gap 0.24 units ≈ 0.5px), and the first R3a pass
+   `close − 6.5` still grazed them (min 1.09 units). Only `close − 11` clears every
+   body, giving **≥10.3px** at the tightest candle and ≈21.8px at the median.
+5. **Unchanged:** percentage normaliser, `−25…+40` domain, `300×150` viewBox, white/orange
+   MA colours, CN 涨红/跌绿 bars, observed-only bars, dashed ghost futures, the §28
+   toggle mechanism, `initLayers()`, and all six standalone snapshots.
+
+### 30.4 Explicitly NOT done
+
+No production code, no engine/risk-maths change (ATR stays the stop unit), no new data or
+fixture for the trade-duration mocks (§29.4 open item still open), no change to §24's
+approval state, no per-frame domain override, no new framework or dependency.
+
+### 30.5 Delivery mechanics
+
+`frame()`: move the `sma-sma20` line emission below the `sma-bars` group; floor `bl` at
+`1.5` when `bc > 0`. `PATH`: steepen the descent and shallow the two pierce weeks.
+`weeklyFixture()`: widen the two MA gaps to `close − 11 ± 0.6` / `close − 20 ± 0.8`.
+`sma.css`: `.sma-sma20` stroke `2.0`.
+`test_sma_frame_layers.py` gains a paint-order guard, a wick-gap guard and a
+price-space-gap guard, each with a mutation trap. The price-space guard measures the
+**emitted `weekly()` SVG in pixels** (not fixture price units), so it fails on what the
+operator can actually see. All six inline snapshots regenerated.
+
+### 30.6 Rollback
+
+`git revert <sha>` restores the §29 paint order, unbounded wicks, the old `PATH` descent
+and the old `weeklyFixture()` gaps. **No migration, no code, no data, no runtime state.**
+S1+ baseline remains `s0/zero-strategy-baseline` (`5b1546a`).
+
+### 30.7 Verification
+
+Measured at the end of `C-20261201-2`; full detail in `logs/2026-12-01.md`.
+
+**Case frame, canonical NVDA path (17 observed weeks) — emitted SVG parsed back to %:**
+
+| Measure | Value | Ruling |
+| --- | --- | --- |
+| bars with body low above SMA20 | 14 / 17 (82%) | ✓ ≥ 80%, "stack is the bigger hurdle" |
+| bars piercing the line | 3 (weeks 14–16: −0.82 / −1.85 / −1.62) | ✓ 2–3, contiguous, late |
+| deepest body penetration | −1.85% | ✓ no deep break (limit −5%) |
+| peak of the hill | +30.0% | ✓ reads as a hurdle, not a wiggle |
+| lowest non-retest wick | +1.51% | ✓ ≥ +1.5% floor holds |
+| SMA50 range over 24 weeks | 2.74 pts | ✓ long/slow, ≤ 6 |
+| price − SMA50 minimum gap | > 8 pts | ✓ SMA50 never reached in-window |
+| SMA20 painted after bars, once, solid | yes | ✓ never occluded, one continuous line |
+
+**Screen B price-space weekly chart (64 weeks) — emitted SVG in pixels:**
+
+| Measure | Before §29 | First R3a (`−6.5`) | Delivered (`−11`) |
+| --- | --- | --- | --- |
+| min candle-bottom → SMA20 | ≈0.5px | ≈2.3px (grazed) | **10.29px** |
+| p05 | — | — | 12.16px |
+| median | — | — | 21.82px |
+| min SMA20 → SMA50 | — | — | **16.54px** |
+| MAs painted after the 64 candles | yes | yes | yes |
+
+**Suites:** `test_sma_frame_layers` 65 · `test_sma_week_ruler` 19 ·
+`test_sma_standalone` 13 — **97/97 OK**; full orchestrator suite **1139/1139 OK
+(skipped=1)**; `node scripts/check-changelog.mjs` **155/155**; inline digest
+`6d7b97935b05a11c`, `--check` 6/6 OK; `node --check` on both shared JS files,
+`py_compile`, `git diff --check` all clean. All six screens re-rendered from isolated
+single-file roots over `file://` and inspected (NVDA cockpit, Screen B 2y weekly at 2×
+isolation, Screen B path reading, Screen C live frame + 10 ghosts, Screen D thumbnails +
+overlay, E/F zero regression). `.cursor/` and `docs/partnerships/` remain excluded; §24
+stays `CONSOLIDATED, NOT APPROVED`; this batch does **not** authorise S1 implementation.

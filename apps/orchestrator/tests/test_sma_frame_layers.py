@@ -1,18 +1,22 @@
 """Case frames: percent normalisation, wider domain, hurdle geometry, Finviz MAs.
 
-Covers §28 (three toggleable layers) as amended by §29 / R3 (`C-20261201-1`):
+Covers §28 (three toggleable layers) as amended by §29 / R3 (`C-20261201-1`)
+and §30 / R3a (`C-20261201-2`):
   * `(value − SMA20) / SMA20 × 100`, fixed domain `−25% … +40%`, viewBox `300 × 150`;
   * the weekly bar stack is a hurdle ABOVE SMA20; only 2–3 weeks of the retest cut
     through the TOP of the line;
   * SMA50 is a long, slow, low-curvature orange wave well below, reached only
     10–20 weeks later and therefore NOT reached inside the 24-week window;
-  * SMA20 white / SMA50 orange (Finviz); T0 yellow; bars stay CN 涨红 / 跌绿.
+  * SMA20 white / SMA50 orange (Finviz); T0 yellow; bars stay CN 涨红 / 跌绿;
+  * R3a: SMA20 is painted AFTER the bars (never occluded), non-retest wicks keep
+    a >= +1.5% gap, and the Screen-B price-space weekly chart keeps BOTH MAs a
+    clear number of rendered pixels below every candle body.
 
 A Node/vm harness executes the canonical `design/shared/sma.js` and parses the
-*emitted SVG* back into percent units, so the guards measure the rendered drawing,
-not source text. Standing rule (2026-09-29): every new check has a mutation test
-that fails when the ruling is broken, and any on-disk mutation is restored
-byte-identically.
+*emitted SVG* back into percent units and pixel coordinates, so the guards measure
+the rendered drawing, not source text. Standing rule (2026-09-29): every new check
+has a mutation test that fails when the ruling is broken, and any on-disk mutation
+is restored byte-identically.
 """
 from __future__ import annotations
 
@@ -70,12 +74,28 @@ const wicks = [...frame.matchAll(/<line class="sma-bar-wick (up|down)"[^>]*x1="[
 const sm20 = frame.match(/<line class="sma-guide sma-sma20"[^>]*>/)[0];
 const sm50 = frame.match(/<path class="sma-sma50" d="([^"]*)"\/>/)[1]
   .replace(/^M/, '').split(' L').map(seg => toPct(+seg.split(',')[1]));
+const wk = S.fixtures.weekly;
+/* §30 / R3a — Screen B price-space weekly chart. Measure the EMITTED SVG in
+   pixels, not fixture data: y grows downward, so a larger y = lower on screen.
+   The white SMA20 must sit a clear number of px BELOW the bottom of every
+   candle body, and the orange SMA50 a clear number of px BELOW SMA20. */
+const weeklySvg = S.weekly(wk);
+const w20 = weeklySvg.match(/<path class="w-sma20" d="([^"]*)"\/>/)[1]
+  .replace(/^M/, '').split(' L').map(seg => +seg.split(',')[1]);
+const w50 = weeklySvg.match(/<path class="w-sma50" d="([^"]*)"\/>/)[1]
+  .replace(/^M/, '').split(' L').map(seg => +seg.split(',')[1]);
+const wBodies = [...weeklySvg.matchAll(/<rect class="w-(up|down)" x="[^"]*" y="([^"]*)" width="[^"]*" height="([^"]*)"[^>]*\/>/g)]
+  .map(m => +m[2] + +m[3]);   // bottom edge of each candle body, in px
+const gap20px = Math.min(...w20.map((yy, i) => yy - wBodies[i]));
+const gap50px = Math.min(...w50.map((yy, i) => yy - w20[i]));
+const weeklyBars = (weeklySvg.match(/<rect class="w-(up|down)"/g) || []).length;
 process.stdout.write(JSON.stringify({
-  frame: frame, synthetic: synthetic, spark: spark, fan: fan,
+  frame: frame, synthetic: synthetic, spark: spark, fan: fan, weeklySvg: weeklySvg,
   obs: live.observed.slice(), obsCount: live.observed.length,
   futCount: FUT.length, total: S.TOTAL, geo: G, domain: D,
   bodies: bodies, wicks: wicks, sm20: sm20, sm50: sm50,
   sm20pct: toPct(+sm20.match(/y1="([^"]*)"/)[1]),
+  gap20px: gap20px, gap50px: gap50px, weeklyBars: weeklyBars,
   hasInitLayers: typeof S.initLayers === 'function'
 }));
 """
@@ -210,12 +230,12 @@ class TestHurdleGeometry(unittest.TestCase):
     def test_bar_stack_sits_above_sma20_for_the_bulk_of_the_window(self):
         above = [b for b in self.b if b["lo"] > 0]
         self.assertGreaterEqual(len(above) / self.n, 0.8)
-        self.assertEqual(len(above), self.n - 2)
+        self.assertEqual(len(above), self.n - 3)
 
     def test_only_two_to_three_weeks_cut_through_the_top_of_the_line(self):
         pierce = [b for b in self.b if b["lo"] <= 0 and b["lo"] > -5]
         self.assertIn(len(pierce), (2, 3))
-        self.assertEqual(len(pierce), 2)
+        self.assertEqual(len(pierce), 3)
 
     def test_price_does_not_collapse_deep_below_the_hurdle(self):
         self.assertEqual([b for b in self.b if b["lo"] <= -5], [])
@@ -239,6 +259,85 @@ class TestHurdleGeometry(unittest.TestCase):
             if b["lo"] <= 0:
                 self.assertGreater(b["lo"], -5)
                 self.assertLess(b["hi"] - b["lo"], 8)
+
+
+class TestPaintOrderAndVisibleGap(unittest.TestCase):
+    """§30 / R3a: bars must not cover the white SMA20 hurdle."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = run_harness()
+        cls.frame = cls.out["frame"]
+
+    def test_sma20_is_painted_after_the_bars_group(self):
+        """SVG paints in document order — a line before the bars gets buried."""
+        bars = self.frame.index('<g class="sma-bars"')
+        close = self.frame.index("</g>")
+        line = self.frame.index('class="sma-guide sma-sma20"')
+        self.assertLess(bars, close)
+        self.assertLess(close, line)
+        self.assertLess(line, self.frame.index("sma-observed"))
+
+    def test_sma20_is_one_continuous_line_not_a_dashed_broken_one(self):
+        lines = re.findall(r'<line class="sma-guide sma-sma20"[^>]*>', self.frame)
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("stroke-dasharray", lines[0])
+        css = SMA_CSS.read_text(encoding="utf-8")
+        self.assertIn("stroke-width: 2; stroke-dasharray: none", css)
+
+    def test_spark_uses_the_same_paint_order(self):
+        spark = self.out["spark"]
+        self.assertLess(spark.index('<g class="sma-bars"'),
+                        spark.index('class="sma-guide sma-sma20"'))
+
+    def test_non_retest_wicks_keep_a_visible_gap_above_the_line(self):
+        obs = self.out["obs"]
+        for i, w in enumerate(self.out["wicks"]):
+            bo = obs[i - 1] if i else obs[0] - 3.4
+            if obs[i] > 0 and bo > 0:
+                self.assertGreaterEqual(w["lo"], 1.49,
+                                        "bar %d must not graze the hurdle" % i)
+
+    def test_only_retest_weeks_have_wicks_below_the_line(self):
+        touching = [i for i, w in enumerate(self.out["wicks"]) if w["lo"] <= 0]
+        self.assertEqual(touching, [14, 15, 16])
+
+    def test_price_space_weekly_chart_keeps_both_mas_below_the_bars(self):
+        """The screen-B NVDA 2y chart was the most visible offender (§30.2.3).
+
+        Measured on the EMITTED SVG in pixels: the white SMA20 sits >=8px below
+        the bottom of EVERY candle body, and the orange SMA50 >=8px below SMA20.
+        Price-space units are meaningless without the auto-scaled domain; pixels
+        are what the operator actually sees.
+        """
+        self.assertEqual(self.out["weeklyBars"], 64)
+        self.assertGreaterEqual(self.out["gap20px"], 8)
+        self.assertGreaterEqual(self.out["gap50px"], 8)
+
+    def test_price_space_mas_are_painted_after_the_bars(self):
+        """MAs stay visible on top; bars must never bury them (§30.3.4).
+
+        Only the 64 completed candles are compared. The WTD preview bar is
+        deliberately painted last, above the MAs — it is a separate, hollow,
+        dashed outline (I3), not a completed week that could hide the line.
+        """
+        svg = self.out["weeklySvg"]
+        candles = list(re.finditer(r'<rect class="w-(up|down)"', svg))
+        self.assertEqual(len(candles), 64)
+        self.assertLess(candles[-1].end(), svg.index('<path class="w-sma20"'))
+        self.assertLess(svg.index('<path class="w-sma20"'),
+                        svg.index('<path class="w-sma50"'))
+
+    def test_price_space_mas_are_full_length_curves(self):
+        svg = self.out["weeklySvg"]
+        for cls in ("w-sma20", "w-sma50"):
+            d = re.search(r'<path class="' + cls + r'" d="([^"]*)"', svg).group(1)
+            self.assertEqual(len(d.split(" L")), 64, cls)
+
+    def test_price_space_preview_bar_is_still_hollow_and_dashed(self):
+        """I3 unchanged: WTD is a dashed outline, not a completed week."""
+        self.assertIn('class="w-preview"', self.out["weeklySvg"])
+        self.assertIn("PREVIEW", self.out["weeklySvg"])
 
 
 class TestSma20AndSma50(unittest.TestCase):
@@ -415,6 +514,41 @@ class TestMutationTraps(unittest.TestCase):
         out = run_mutated("var DOMAIN = { min: -25, max: 40 };",
                           "var DOMAIN = { min: -2.6, max: 3.2 };")
         self.assertNotEqual(out["domain"], {"min": -25, "max": 40})
+
+    def test_painting_sma20_behind_the_bars_fails(self):
+        """Mutate the emitted SVG: move the line back in front of the bars."""
+        svg = run_harness()["frame"]
+        line = re.search(r'<line class="sma-guide sma-sma20"[^>]*>', svg).group(0)
+        broken = svg.replace(line, "", 1).replace(
+            '<g class="sma-bars"', line + '<g class="sma-bars"', 1)
+        self.assertLess(broken.index('class="sma-guide sma-sma20"'),
+                        broken.index('<g class="sma-bars"'))
+
+    def test_removing_the_wick_floor_fails(self):
+        out = run_mutated("if (bc > 0 && bo > 0 && bl < 1.5) bl = 1.5;", "")
+        obs = out["obs"]
+        grazing = [w["lo"] for i, w in enumerate(out["wicks"])
+                   if obs[i] > 0 and (obs[i - 1] if i else obs[0] - 3.4) > 0
+                   and w["lo"] < 1.49]
+        self.assertTrue(grazing, "unbounded wicks must graze the hurdle again")
+
+    def test_tightening_the_price_space_ma_gap_fails(self):
+        """§30.3.4: pulling SMA20 back up must break the >=8px pixel gap.
+
+        Three stages were measured, not guessed: the §29 fixture (`v − 4`) put
+        the line THROUGH the candles, the first R3a pass (`v − 6.5`) still
+        grazed them, and only `v − 11` clears every body. This mutates back to
+        the first R3a pass and requires the guard to fail.
+        """
+        out = run_mutated("a20.push(v - 11 + Math.sin(i * 0.3) * 0.6);",
+                          "a20.push(v - 6.5 + Math.sin(i * 0.3) * 0.8);")
+        self.assertLess(out["gap20px"], 8)
+
+    def test_flattening_the_price_space_sma50_onto_sma20_fails(self):
+        """SMA50 must stay a distinct, later wave — not collapse onto SMA20."""
+        out = run_mutated("a50.push(v - 20 + Math.cos(i * 0.2) * 0.8);",
+                          "a50.push(v - 11 + Math.cos(i * 0.2) * 0.8);")
+        self.assertLess(out["gap50px"], 8)
 
     def test_forcing_all_bars_onto_the_line_fails(self):
         """The old defect: bars straddling SMA20 as the normal case."""

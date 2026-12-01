@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Athena SMA · C · Comparison</title>
-<!-- SMA-INLINE-CSS:BEGIN digest=90a7202c0505862d src=tokens.css+console.css+sma.css+logo.svg -->
+<!-- SMA-INLINE-CSS:BEGIN digest=6d7b97935b05a11c src=tokens.css+console.css+sma.css+logo.svg -->
 <style data-sma="tokens+console">
 /* Athena design tokens — v2 angled (Cursor-inspired).
    Sharp corners, dark console, mono accents. Ideation mockups only. */
@@ -552,7 +552,7 @@ select:focus-visible {
 .sma-bar-wick.down, .sma-bar-body.down { stroke: var(--ath-price-down); fill: var(--ath-price-down); }
 
 /* SMA20 = the zero line of the percent axis: white, first-class (Finviz, §29.3) */
-.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 1.6; stroke-dasharray: none; opacity: 1; }
+.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 2; stroke-dasharray: none; opacity: 1; }
 /* SMA50 = the long slow wave ~15–19% below: orange (Finviz, §29.3) */
 .sma-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.6; opacity: .9; stroke-linejoin: round; }
 .sma-sma50-zone { fill: var(--ath-sma50); opacity: .07; }
@@ -859,7 +859,7 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
   </main>
 </div>
 
-<!-- SMA-INLINE-JS:BEGIN digest=90a7202c0505862d src=athena.js+sma.js -->
+<!-- SMA-INLINE-JS:BEGIN digest=6d7b97935b05a11c src=athena.js+sma.js -->
 <script data-sma="athena">
 /* Athena design ideation — shared interaction layer.
    Toasts, modals, slide-in panels, loading, sparkline charts, 6-month fixtures. */
@@ -1353,10 +1353,6 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
       s += '<path class="sma-sma50" d="' + path(sma50, 0) + '"/>';
     }
 
-    // SMA20 = 0 on a percent-from-SMA20 axis — the hurdle itself, white, first-class
-    s += '<line class="sma-guide sma-sma20" vector-effect="non-scaling-stroke" x1="' + GEO.padL +
-      '" y1="' + y(0).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
-
     // sub-phase bands (RE_TEST / GRIND) — first-class visual elements
     (o.subphases || []).forEach(function (sp) {
       var x0 = x(sp.at), x1 = x(sp.at + sp.len);
@@ -1380,7 +1376,13 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
         var wh = 1.6 + 2.0 * Math.abs(Math.sin(bi * 1.63 + seed * 0.07));
         var wl = 1.6 + 2.0 * Math.abs(Math.cos(bi * 1.11 + seed * 0.05));
         var bh = Math.max(bo, bc) + wh;
+        // §30 / R3a: a bar wholly above the hurdle (open AND close positive)
+        // keeps its wick low at >= +1.5%, so there is a visible gap. Only the
+        // 2–3 retest bars touching 0 may extend below and cut through its top.
         var bl = Math.min(bo, bc) - wl;
+        // A bar wholly above the hurdle (both its open and close positive) keeps
+        // a visible gap; only the 2–3 retest bars touching 0 may cut through.
+        if (bc > 0 && bo > 0 && bl < 1.5) bl = 1.5;
         var bx = x(bi);
         var yt = y(Math.max(bo, bc));
         var yb = Math.max(yt + 1.8, y(Math.min(bo, bc)));
@@ -1393,6 +1395,14 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
       }
       s += '</g>';
     }
+
+    /* §30 / R3a: the SMA20 hurdle is painted AFTER the bars. SVG paints in
+       document order, so a retest bar that cuts through the line is now visibly
+       BISECTED by a continuous white line instead of covering it. Drawn before
+       the solid observed path so the blue shape still reads on top. */
+    s += '<line class="sma-guide sma-sma20" vector-effect="non-scaling-stroke" x1="' + GEO.padL +
+      '" y1="' + y(0).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
+
     // No SVG <text>: axis / zone / sub-phase labels are HTML and stay legible
     // at any rendered width (§24.7 / G5). The shapes below carry the meaning.
 
@@ -1515,16 +1525,17 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
   }
 
   /* ---- deterministic fixtures (clearly NOT live data) ---------------- */
-  /* §29.3.3: ONE canonical 24-week shape in percent-vs-SMA20, shaped exactly the
-     way the operator describes the hurdle:
+  /* §29.3.3 + §30.3: ONE canonical 24-week shape in percent-vs-SMA20, shaped
+     exactly the way the operator describes the hurdle:
        0–11  hill — the bar stack sits ABOVE the line, peaking about +30%
-       12–16 first retest — the drop descends and only 2 weeks (15–16) cut
-             through the TOP of the SMA20 hurdle
+       12–16 first retest — a STEEP drop (22 → 14 → 5) so bars do not linger
+             near zero; only weeks 14–16 cut through the TOP of the hurdle and
+             the cut is shallow (−0.8 / −1.6), never a deep break
        17–20 second rally after the retest
        21–23 roll over and head down — SMA50 (~−16%) is NOT reached in-window,
              because the SMA50 cross is a 10–20 week later event (§29.3.4) */
   var PATH = [7, 11, 16, 21, 25, 28, 30, 30, 29, 27, 25, 22,
-              17, 10, 3, -1.2, -2.4, 1, 7, 12, 16, 18, 16, 13];
+              14, 5, -0.8, -1.6, 1, 7, 12, 16, 18, 16, 13, 11];
   var hill = PATH.slice(0, 12);
   function shift(arr, d) { return arr.map(function (v) { return v + d; }); }
   function wobble(arr, k) { return arr.map(function (v, i) { return v + Math.sin(i * 1.7 + k) * 1.6; }); }
@@ -1593,12 +1604,16 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
   ];
 
   function weeklyFixture() {
+    // §30.3: the two MAs are genuine LOWER hurdles, not lines woven through the
+    // price bars. A weekly candle body can span up to ~5.6 price units, so
+    // SMA20 sits ~11 below the close (clear of even the steepest up-week body)
+    // and SMA50 sits ~20 below, a longer and later wave.
     var closes = [], a20 = [], a50 = [], v = 96;
     for (var i = 0; i < 64; i++) {
       v += Math.sin(i * 0.55) * 3.4 + Math.cos(i * 0.19) * 1.6 + (i > 40 ? -0.55 : 0.9);
       closes.push(v);
-      a20.push(v - 4 + Math.sin(i * 0.3) * 1.2);
-      a50.push(v - 11 + Math.cos(i * 0.2) * 1.4);
+      a20.push(v - 11 + Math.sin(i * 0.3) * 0.6);
+      a50.push(v - 20 + Math.cos(i * 0.2) * 0.8);
     }
     return { closes: closes, sma20: a20, sma50: a50, preview: closes[63] - 1.1 };
   }

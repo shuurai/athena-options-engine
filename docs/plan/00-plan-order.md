@@ -37,7 +37,7 @@
 | 分支 | `strategy/sma20-sma50-crossover` |
 | 回滚基线 | annotated tag `s0/zero-strategy-baseline`（`5b1546a`）；本地 / 远端 / tag 三者一致 |
 | 排除项 | `.cursor/`、`docs/partnerships/` 不进入任何 commit |
-| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）；**§25 round-1 mocks（六屏 A–F，canvases 15–20）已按操作者「先画一轮 mocks」指示以设计夹具形式交付**（`C-20261130-2`）；**§26 已修复六屏在独立预览根下的渲染**（`C-20261130-3`）；**§27 已按操作者反馈为每个 frame 增加每周竖线尺**（`C-20261130-4`，24 条 faint 线 + 每 4 周 major + HTML 图例，零数字、零 SVG text）；**§28 已按操作者反馈为每个 case frame 增加周 K 线柱 + SMA20 + SMA50 三层与开关 helper**（`C-20261130-5`，同一 ATR 空间、observed-only、body 级 CSS 开关、15–18 屏各一个 helper）；**§29 已按操作者反馈把显示归一化为 SMA20 百分比距离并大幅拉宽值域**（`C-20261201-1`，`−25% … +40%`、`viewBox 300×150`、SMA20 白 / SMA50 橙 Finviz 配色、柱堆在白线之上、仅 2–3 周回踩切穿线顶、SMA50 为 10–20 周后才被穿越的长慢波）—— mocks 是实现前的可视化审阅物，**不构成 §24 批准、不授权任何实现**；S0–S6 固定顺序不变 |
+| 并行 UX 设计轨道 | **§24 关键 UX 需求 = `CONSOLIDATED, NOT APPROVED`**（`C-20261130-1`）；**§25 round-1 mocks（六屏 A–F，canvases 15–20）已按操作者「先画一轮 mocks」指示以设计夹具形式交付**（`C-20261130-2`）；**§26 已修复六屏在独立预览根下的渲染**（`C-20261130-3`）；**§27 已按操作者反馈为每个 frame 增加每周竖线尺**（`C-20261130-4`，24 条 faint 线 + 每 4 周 major + HTML 图例，零数字、零 SVG text）；**§28 已按操作者反馈为每个 case frame 增加周 K 线柱 + SMA20 + SMA50 三层与开关 helper**（`C-20261130-5`，同一 ATR 空间、observed-only、body 级 CSS 开关、15–18 屏各一个 helper）；**§29 已按操作者反馈把显示归一化为 SMA20 百分比距离并大幅拉宽值域**（`C-20261201-1`，`−25% … +40%`、`viewBox 300×150`、SMA20 白 / SMA50 橙 Finviz 配色、柱堆在白线之上、仅 2–3 周回踩切穿线顶、SMA50 为 10–20 周后才被穿越的长慢波）；**§30 已按操作者质疑修掉柱覆盖 SMA20 的视觉缺陷**（`C-20261201-2`，R3a：白线移到 bars 之后保持连续且 2px、非回踩柱 wick 留 ≥ +1.5% 间隙、下跌更陡切穿更浅、B 屏 price-space 周线两轮加宽到 `close − 11 / − 20` 并以 emitted SVG 像素守卫）—— mocks 是实现前的可视化审阅物，**不构成 §24 批准、不授权任何实现**；S0–S6 固定顺序不变 |
 
 ---
 
@@ -62,6 +62,7 @@
 | **每周 frame 竖线尺**：R1 裁定（24 条 faint 线 / 每 4 周 major / 无 SVG text / identical axes 不变）、明确不做、验证与回滚 | **§27**（`C-20261130-4`，design fixture refinement，非实现） |
 | **Case frame 三层 + 开关**：R2 裁定（周 K 柱 / SMA20 / SMA50 同处 ATR 空间、wick 触及 SMA20 = 周内低点回踩、observed-only、`body.hide-*` CSS 开关、15–18 屏各一个 helper）、明确不做、验证与回滚 | **§28**（`C-20261130-5`，design fixture refinement，非实现；单位与配色见 §29） |
 | **百分比归一化 + 拉宽值域 + Finviz MA 配色**：R3 裁定（`% vs SMA20`、`−25% … +40%`、`viewBox 300×150`、SMA20 白 / SMA50 橙 / T0 黄、柱堆在白线上方且仅 2–3 周切穿线顶、SMA50 长慢波且 10–20 周后才被穿越）、ATR 仅保留于风险数学、明确不做、验证与回滚 | **§29**（`C-20261201-1`，design fixture refinement，非实现） |
+| **SMA20 hurdle 不被柱覆盖**：R3a 裁定（白线在 bars 之后绘制保持连续、2px、非回踩柱 wick `≥ +1.5%` 间隙、`PATH` 下跌更陡切穿更浅、B 屏 price-space 周线两轮加宽到 `close − 11 / − 20`）、守卫量 emitted SVG 像素、诚实回答「`Hurdle geometry rewritten:` 只是聊天摘要措辞」、明确不做、验证与回滚 | **§30**（`C-20261201-2`，design fixture refinement，非实现） |
 | 零策略基座保留项（canonical news、SSE/Iris、drafts/approvals/orders、账户控制、P4 plumbing） | §1.4 / §16.3 |
 | 债务登记（8 orphan 表 + 7 项代码债，逐项处置） | §21.1 / §22.5 |
 

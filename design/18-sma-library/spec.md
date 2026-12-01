@@ -47,3 +47,10 @@ line; only 2–3 retest weeks cut through its top; orange SMA50 is a long slow w
 is never reached in-window (crossed 10–20 weeks later). Ghost futures decay toward the SMA20
 hurdle without touching SMA50. The overlay axis legend, intro copy and the three-toggle helper
 are unchanged in mechanism; only units, domain, geometry and MA colours moved.
+
+## SMA20 hurdle stays on top (§30 / R3a, `C-20261201-2`)
+Thumbnails and overlay frames now paint the white SMA20 line **after** the bars group, so
+it reads as one continuous 2px hurdle even where a retest bar cuts through it. Non-retest
+bars keep a `≥ +1.5%` wick gap, the retest descent is steeper and the cut shallower. The
+`all frames` helper, `initLayers(panel)`, dashed ghost futures (I2), percent domain and
+orange long-slow SMA50 are unchanged.

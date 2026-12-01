@@ -46,3 +46,13 @@ is a hurdle **above** the white SMA20 line (peak ≈ +30%); only 2–3 weeks of 
 its top. SMA50 is a long, slow **orange** wave ~15–19% below and is not reached in-window
 (crossed 10–20 weeks later). SMA20 is **white**, SMA50 **orange** (Finviz); the colour legend
 below names both. The §28 toggle helper and the CN 涨红/跌绿 bar colours are unchanged.
+
+## SMA20 hurdle stays on top (§30 / R3a, `C-20261201-2`)
+The cyan/violet wording above is historical (§29 already made SMA20 white and SMA50
+orange). This batch fixes what §29 did not: in `frame()` the white SMA20 line is now
+emitted **after** the bars group, so a retest bar is visibly bisected by one continuous
+white line instead of burying it, and its stroke is 2px so it survives at sparkline size.
+Non-retest bars keep a `≥ +1.5%` wick gap above the line; only the 2–3 retest weeks cut
+through its top. The descent is steeper and the cut shallower (`−0.8 / −1.6`). Every card
+sparkline here now reads as a bar hurdle above the white line with the orange SMA50 well
+below. The §28 toggle helper is unchanged.

@@ -120,7 +120,7 @@
 .sma-bar-wick.down, .sma-bar-body.down { stroke: var(--ath-price-down); fill: var(--ath-price-down); }
 
 /* SMA20 = the zero line of the percent axis: white, first-class (Finviz, §29.3) */
-.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 1.6; stroke-dasharray: none; opacity: 1; }
+.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 2; stroke-dasharray: none; opacity: 1; }
 /* SMA50 = the long slow wave ~15–19% below: orange (Finviz, §29.3) */
 .sma-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.6; opacity: .9; stroke-linejoin: round; }
 .sma-sma50-zone { fill: var(--ath-sma50); opacity: .07; }

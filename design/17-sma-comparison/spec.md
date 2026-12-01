@@ -56,3 +56,11 @@ later). Axis labels, the identical-axes explainer, the per-frame numbers drawer,
 breakdown and the forecast fan are all percent now. ATR is retained **only** for the
 MAE-derived stop. Trade-duration mocks (`T → SMA50 6w / 4–9w`) are unchanged from §24 and are
 flagged as an open consistency item in §29.4.
+
+## SMA20 hurdle stays on top (§30 / R3a, `C-20261201-2`)
+The white SMA20 line in `frame()` is now emitted **after** the bars group: on the large
+LIVE frame and all ten Top-10 ghosts a retest bar is visibly **bisected** by one continuous
+2px white line rather than covering it. Non-retest bars keep a `≥ +1.5%` wick gap; only
+the 2–3 late retest weeks cut through the top of the hurdle. The `PATH` descent is steeper
+(`22 → 14 → 5`) and the pierce shallower, so fewer bars hover near zero. Identical axes
+(§6.4), the §28 helper, the dashed ghost futures (I2) and all percent labels are unchanged.
