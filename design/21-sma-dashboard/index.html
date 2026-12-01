@@ -178,16 +178,17 @@
     { sym: "UNP",  name: "Union Pacific",state: "setup",   stateLabel: "SETUP",     triggerIdx: null, updated: "2026-12-01 21:32 ET", seed: 8.9 }
   ];
 
-  /* ---- most-similar library cases (deterministic mapping) ---- */
+  /* ---- most-similar library cases (deterministic mapping) ----
+     weeks = case length (12–20); triggerIdx = the trigger frame, case-relative. */
   var LIB = [
-    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 11.1, triggerIdx: 18 },
-    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.87, outcome: "SUCCESS", dur: "MID",  path: "GRIND_THEN_DROP", env: "HIGH_VIX", seed: 12.4, triggerIdx: 15 },
-    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.83, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "SECTOR_ROTATION", seed: 13.7, triggerIdx: 22 },
-    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.80, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX", seed: 14.9, triggerIdx: 12 },
-    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 16.2, triggerIdx: 20 },
-    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.72, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "MARKET_CRASH", seed: 17.5, triggerIdx: 25 },
-    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.69, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX", seed: 18.8, triggerIdx: 14 },
-    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 20.1, triggerIdx: 17 }
+    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 11.1, weeks: 16, triggerIdx: 5 },
+    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.87, outcome: "SUCCESS", dur: "MID",  path: "GRIND_THEN_DROP", env: "HIGH_VIX", seed: 12.4, weeks: 18, triggerIdx: 6 },
+    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.83, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "SECTOR_ROTATION", seed: 13.7, weeks: 20, triggerIdx: 7 },
+    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.80, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX", seed: 14.9, weeks: 12, triggerIdx: 4 },
+    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 16.2, weeks: 14, triggerIdx: 5 },
+    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.72, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "MARKET_CRASH", seed: 17.5, weeks: 19, triggerIdx: 6 },
+    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.69, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX", seed: 18.8, weeks: 12, triggerIdx: 4 },
+    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 20.1, weeks: 15, triggerIdx: 5 }
   ];
 
   /* ---- deterministic 260-week price series (208 warm-up + 52 recent) ----
@@ -343,15 +344,25 @@
     });
   }
 
-  /* ---- right mini: the full matched case, future frames greyed ---- */
+  /* ---- right mini: a 12–20 week CASE slice (not the full 52 weeks) ----
+     The case is the most recent `lib.weeks` weeks of the series. Its trigger
+     frame is case-relative; the live stock's progress since ITS trigger maps
+     onto the case, and everything after that point is greyed out as "future". */
   function miniSVG(lib, stock) {
-    // Align by trigger-start: the library case's own trigger frame lines up with
-    // the live stock's trigger frame. Frames the live stock has already lived
-    // (trigger -> today) stay coloured; the rest is "future" and greyed out.
+    var full = series(lib.seed);
+    var weeks = lib.weeks;
+    var start = full.closes.length - weeks;
+    function tail(arr) { return arr.slice(start); }
+    var s = {
+      closes: tail(full.closes), opens: tail(full.opens),
+      highs: tail(full.highs), lows: tail(full.lows),
+      sma10: tail(full.sma10), sma20: tail(full.sma20),
+      sma50: tail(full.sma50), sma200: tail(full.sma200)
+    };
     var stockTrigger = stock && stock.triggerIdx != null ? stock.triggerIdx : null;
     var progress = stockTrigger != null ? (51 - stockTrigger) : 0;
-    var cutoff = lib.triggerIdx + progress;
-    return windowChart(series(lib.seed), {
+    var cutoff = Math.min(weeks - 1, lib.triggerIdx + progress);
+    return windowChart(s, {
       W: 200, H: 80, L: 10, R: 6, T: 8, B: 8, grid: false, cutoff: cutoff
     });
   }
