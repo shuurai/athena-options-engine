@@ -11,10 +11,13 @@ into monitoring gets **one row**; no grouping into state layers, no 3-column cas
 - **Top bar** — brand, `Iris → SMA monitoring board` crumb, a `8 monitored · SMA strategy` pill.
 - **Fixture bar** — the standard `IDEATION FIXTURE — not live account data` honesty banner.
 - **Rows** — one per monitored symbol, a `2fr / 1fr` grid:
-  - **Left 2/3** — symbol header (sym, name, state chip, last close + % change) and a
-    **52-week rolling window**: weekly bars (CN 涨红/跌绿) plus four moving averages.
-  - **Right 1/3** — **most-similar library case**: case id, symbol, date, similarity score,
-    outcome chip, path tag, duration/environment, and a mini ghost sparkline.
+  - **Left 2/3** — a stacked identity (ticker, company name below it) plus a state chip and
+    the last close + change (same font size), then a **52-week rolling window**: weekly bars
+    (CN 涨红/跌绿) plus four moving averages.
+  - **Right 1/3** — **most-similar library case** in a top-left / top-right / bottom-right
+    arrangement: top-left = case id + symbol with the date beneath, top-right = similarity
+    score with a small `SIMILARITY` label, a mini ghost sparkline, and bottom-right = outcome.
+    No path/duration/environment clutter; typography and colour mirror the left side.
 - **Legend block `COLOR & LINE SEMANTICS`** at the bottom, English only, no explanatory
   paragraph. Every chip is a `<button>` with `aria-pressed`; clicking toggles that layer
   (week bars / SMA10 / SMA20 / SMA50 / SMA200) **across all rows** at once.
