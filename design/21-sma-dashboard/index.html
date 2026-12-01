@@ -78,19 +78,19 @@
   .grid-line { stroke: #1a212b; stroke-width: 1; }
 
   /* ---- most-similar library case (right 1/3) ---- */
-  .match-cap { font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-4); margin-bottom: 8px; }
+  .match-cap { font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-4); }
   .match-card { display: flex; flex-direction: column; gap: 8px; }
   .match-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .match-id { display: flex; flex-direction: column; line-height: 1.4; gap: 3px; }
   .match-symline { display: flex; align-items: center; gap: 8px; }
-  .match-sym { font: 600 14px var(--mono); letter-spacing: .02em; color: var(--text-2); }
+  .match-sym { font: 600 14px var(--mono); letter-spacing: .02em; color: var(--text); }
   .match-badge { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase;
     padding: 2px 8px; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text-3);
     clip-path: polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px); }
   .match-date { font: 10px var(--mono); color: var(--text-4); letter-spacing: .03em; }
   .match-score { display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1.4; gap: 3px; }
   .sim-line { display: flex; align-items: baseline; gap: 6px; }
-  .sim-label { font: 10px var(--mono); color: var(--text-4); letter-spacing: .06em; text-transform: uppercase; }
+  .sim-label { font: 13px var(--mono); color: var(--text-4); letter-spacing: .06em; text-transform: uppercase; }
   .sim-value { font: 600 13px var(--mono); color: var(--text-2); }
   .match-outcome { font: 11px var(--mono); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
   .match-outcome.success { color: #4ade80; }
@@ -303,12 +303,12 @@
         '<div class="chart">' + chartSVG(s) + '</div>' +
       '</div>' +
       '<div class="match">' +
-        '<div class="match-cap">most similar · library</div>' +
         '<div class="match-card">' +
           '<div class="match-top">' +
             '<div class="match-id">' +
-              '<span class="match-symline"><span class="match-sym">' + lib.id + '</span>' +
-                '<span class="match-badge">' + lib.sym + '</span></span>' +
+              '<span class="match-cap">most similar · library</span>' +
+              '<span class="match-symline"><span class="match-sym">' + lib.sym + '</span>' +
+                '<span class="match-badge">' + lib.id + '</span></span>' +
               '<span class="match-date">' + lib.date + '</span>' +
             '</div>' +
             '<div class="match-score">' +
