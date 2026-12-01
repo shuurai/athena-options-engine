@@ -182,3 +182,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-11-30 | Add week bars SMA20 SMA50 layers and toggles to SMA case frames | [C-20261130-5](logs/2026-11-30.md#c-20261130-5) |
 | 2026-12-01 | Normalise SMA case frames to percent and widen domain with Finviz MA colours | [C-20261201-1](logs/2026-12-01.md#c-20261201-1) |
 | 2026-12-01 | Keep SMA20 hurdle above bars and widen price-space MA gaps | [C-20261201-2](logs/2026-12-01.md#c-20261201-2) |
+| 2026-12-01 | Make SMA20 and SMA50 real 52-week curves that price cuts through | [C-20261201-3](logs/2026-12-01.md#c-20261201-3) |

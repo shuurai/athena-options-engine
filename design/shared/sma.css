@@ -106,30 +106,28 @@
 .sma-week { stroke: #1b2430; stroke-width: 1; }
 .sma-week-major { stroke: #2b3746; }
 
-/* ---- case-frame layers (§28 / R2 + §29 / R3): bars + SMA20 + SMA50 ----
-   All three sit in the SAME canonical PERCENT space as the observed path, so
+/* ---- case-frame layers (§28 / R2 + §31 / R4): bars + SMA20 + SMA50 ----
+   All three sit in the SAME canonical PERCENT-CHANGE space (week 0 = 0%), so
    the identical-axes comparison (§6.4) and "no dollar amounts on comparison
-   axes" (I5) both still hold. The point of the bars: the bar stack is a hurdle
-   ABOVE the SMA20 line, and only the 2–3 weeks of the retest cut through the
-   top of it — invisible on a close-only line (§29.2). Visibility is CSS-driven
-   so ONE control on the screen hides/shows the layer on the live frame, every
-   ghost card and every panel body at once, with no re-render. */
+   axes" (I5) both still hold. SMA20 (white) and SMA50 (orange) are REAL
+   moving-average curves the weekly price cuts through on pullbacks and on the
+   deep correction (§31.3.4). Visibility is CSS-driven so ONE control on the
+   screen hides/shows the layer on the live frame, every ghost card and every
+   panel body at once, with no re-render. */
 .sma-bar-wick { stroke-width: 1.2; opacity: .9; }
 .sma-bar-body { opacity: .8; }
 .sma-bar-wick.up,   .sma-bar-body.up   { stroke: var(--ath-price-up);   fill: var(--ath-price-up); }
 .sma-bar-wick.down, .sma-bar-body.down { stroke: var(--ath-price-down); fill: var(--ath-price-down); }
 
-/* SMA20 = the zero line of the percent axis: white, first-class (Finviz, §29.3) */
-.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 2; stroke-dasharray: none; opacity: 1; }
-/* SMA50 = the long slow wave ~15–19% below: orange (Finviz, §29.3) */
+/* SMA20 = white 20-week moving average (Finviz, §29.3 colour; curve §31.3) */
+.sma-sma20 { fill: none; stroke: var(--ath-sma20); stroke-width: 2; stroke-dasharray: none; opacity: 1; }
+/* SMA50 = orange 50-week moving average, the slower, longer, lower line */
 .sma-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.6; opacity: .9; stroke-linejoin: round; }
-.sma-sma50-zone { fill: var(--ath-sma50); opacity: .07; }
 
 /* shared layer switches — one class on <body>, every frame follows */
 body.hide-bars   .sma-bars    { display: none; }
 body.hide-sma20  .sma-sma20   { display: none; }
-body.hide-sma50  .sma-sma50,
-body.hide-sma50  .sma-sma50-zone { display: none; }
+body.hide-sma50  .sma-sma50   { display: none; }
 .sma-observed { fill: none; stroke: var(--ath-observed); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .sma-ghost { fill: none; stroke: var(--ath-ghost); stroke-width: 1.8; stroke-dasharray: 5 4; opacity: .35; stroke-linejoin: round; }
 .sma-area { fill: var(--ath-observed); opacity: .07; }
@@ -249,7 +247,6 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
 .sma-weekly .w-preview { fill: none; stroke: var(--site-text-3); stroke-width: 1.4; stroke-dasharray: 3 2; }
 .sma-weekly .w-sma20 { fill: none; stroke: var(--ath-sma20); stroke-width: 1.6; }
 .sma-weekly .w-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.6; }
-.sma-weekly .w-band { fill: var(--ath-sma50); opacity: .07; }
 .sma-preview-chip {
   display: inline-flex; align-items: center; gap: 6px;
   font: 9.5px var(--font-mono); color: #fcd34d; text-transform: uppercase; letter-spacing: .05em;

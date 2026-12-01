@@ -64,3 +64,12 @@ LIVE frame and all ten Top-10 ghosts a retest bar is visibly **bisected** by one
 the 2–3 late retest weeks cut through the top of the hurdle. The `PATH` descent is steeper
 (`22 → 14 → 5`) and the pierce shallower, so fewer bars hover near zero. Identical axes
 (§6.4), the §28 helper, the dashed ghost futures (I2) and all percent labels are unchanged.
+
+## Real SMA20/SMA50 curves, 52 weeks (§31 / R4, `C-20261201-3`)
+This supersedes §29/§30's flat-zero SMA20 and unreachable SMA50. The LIVE frame, all ten
+ghost cards and the overlay now plot **% change from week 0** on one fixed `−15% … +40%` domain
+over a **52-week** window. SMA20 (white) and SMA50 (orange) are **real moving-average curves**
+the weekly price **cuts through** — SMA20 on the pullbacks (~11 crossings), SMA50 on the deep
+correction then recovery. The §29 "SMA50 zone band" and the flat SMA20 line are removed.
+Identical axes (§6.4), the §28 helper, dashed ghost futures (I2), the fan (now `−15%`-bounded)
+and CN 涨红/跌绿 bars are unchanged. ATR stays only for the MAE-derived stop.

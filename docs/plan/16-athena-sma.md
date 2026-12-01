@@ -2133,3 +2133,127 @@ single-file roots over `file://` and inspected (NVDA cockpit, Screen B 2y weekly
 isolation, Screen B path reading, Screen C live frame + 10 ghosts, Screen D thumbnails +
 overlay, E/F zero regression). `.cursor/` and `docs/partnerships/` remain excluded; §24
 stays `CONSOLIDATED, NOT APPROVED`; this batch does **not** authorise S1 implementation.
+
+> **Amended by §31 (`C-20261201-3`, 2026-12-01).** The paint-order and never-occluded
+> mechanics of §30 survive, but its geometry is superseded: SMA20 is no longer a flat
+> zero-line and SMA50 is no longer a wave the price never reaches. On the §31 "% change
+> from week 0" axis over 52 weeks, both are **real moving-average curves the price cuts
+> through**. §30's price-space `close − 11 / − 20` widening is also superseded by real
+> trailing means. §30.7 remains a truthful record of what was measured at the time.
+
+---
+
+## 31. Real SMA20 and SMA50 lines that price cuts through (2026-12-01, `C-20261201-3`)
+
+### 31.1 Operator request
+
+> "The diagrams are still not updating correctly in the mock. I want to see a line that
+> is SMA 20, and a line that is SMA 50, and weekly bars that are hurdling on top of the
+> SMA 20 hurdle. I think you need to start create synthetic bars for 52 weeks, where the
+> bars goes up and down in hurdles. The sma20 should be cut through by the actual week
+> prices. Finally sma50 should be cut through by the week prices too. … See the screenshot
+> example. The purple line is SMA20. Orange is SMA50. The faint yellow line is SMA200
+> which we disregard atm."
+
+### 31.2 What was wrong
+
+§29 made the vertical axis **percent distance from SMA20** (`(value − SMA20)/SMA20 × 100`),
+which forces SMA20 to be the **flat zero line** and turns SMA50 into a wave ~15% below that
+price **never reaches in-window** (the "10–20 weeks later" fiction). That is exactly the
+opposite of a real moving-average chart: on the operator's screenshot, SMA20 is a **wavy
+line** and both SMA20 and SMA50 are **cut through** by price at different points. The
+normaliser choice itself caused the defect, so R3's display unit must be superseded, not
+patched.
+
+### 31.3 Ruling R4
+
+1. **Normalise by week-0 close, not by SMA20.** The vertical axis becomes **percent change
+   from the first displayed week** (`(close / close[0] − 1) × 100`), so week 0 reads `0%`
+   and every frame for every symbol starts at the same origin — still a percentage, still
+   cross-symbol comparable, but SMA20 is no longer pinned flat.
+2. **SMA20 and SMA50 are real moving averages of the close series**, drawn as curves: SMA20 =
+   20-week trailing mean, SMA50 = 50-week trailing mean, both computed with a 60-week warm-up
+   so they are honest from week 0 (a 50-week MA cannot exist before 50 weeks otherwise).
+3. **52 weeks.** The frame window and the canonical fixture move from 24 to 52 weeks, one bar
+   per week, so the hurdle staircase and both MA crossings are visible in one view.
+4. **Hurdle geometry.** The synthetic close path climbs in a staircase of higher rallies and
+   pullbacks (peaks ≈ `+3 / +9 / +18 / +28 / +34%`), each pullback **cuts through SMA20**
+   (≈ 11 crossings), then a deep correction **cuts through SMA50** (weeks ~43–49, trough
+   `−11.8%`), and price recovers back **above** SMA50. SMA50 is the slower, longer, lower
+   line — `less wavy` — exactly as the operator described earlier.
+5. **Colour.** SMA20 **white**, SMA50 **orange** (Finviz, unchanged from §29); the operator's
+   screenshot uses purple for SMA20 because that tool's palette differs — Finviz colouring
+   stays the source of truth unless changed explicitly.
+6. **Paint order.** Both MA lines are emitted **after** the bars group (and the observed path),
+   so a price bar that crosses an MA is visibly bisected by a continuous line, never hidden
+   behind it (§30's paint-order ruling is preserved).
+7. **Remove the SMA50 "zone band".** The §29 rectangle that marked an unreachable "SMA50 zone
+   (later event)" no longer exists; SMA50 is now a first-class crossing line. The §28
+   toggle stays: bars / SMA20 / SMA50, one helper per frame screen.
+8. **Domain.** `−15% … +40%` with grid at `[30, 15, 0, −10]`, `viewBox 300×150` (unchanged).
+9. **Unchanged.** Identical axes across live / ghosts / overlay / cockpit (§6.4), no SVG
+   `<text>` on comparison frames, no dollar amounts (I5), CN 涨红/跌绿 bars (U6), dashed
+   35%-opacity ghost futures (I2), observed-only bars, the §27 per-week ruler (now 52 lines),
+   the §28 `initLayers()` mechanism, ATR retained only for risk maths.
+
+### 31.4 Explicitly NOT done
+
+No production code, no engine/risk-maths change, no change to the trade-duration mocks
+(§29.4 open item still open), no change to §24's approval state, no per-frame domain override,
+no new framework or dependency, no SMA200.
+
+### 31.5 Delivery mechanics
+
+`sma.js`: `TOTAL` 24 → 52; `DOMAIN` → `{min:−15, max:40}`; a deterministic 52-week generator
+(warm-up + hurdle legs + wobble) replaces the flat-zero `PATH` fixture; `frame()` emits SMA20
+and SMA50 as `path` curves from real trailing means and drops the `sma-sma50-zone` rect;
+`spark()` / `fan()` / `weekly()` / fixtures all follow. `sma.css`: SMA20/SMA50 become curve
+strokes; remove `.sma-sma50-zone`. Screens 15/16/17/18: axis labels change from
+`+40% / SMA20 = 0% / −25%` to percent-change-from-week-0 with a white/orange MA legend, and
+the `SMA50 zone (later event)` copy is removed. `test_sma_frame_layers.py` and
+`test_sma_week_ruler.py` are rewritten for 52 weeks and crossing behaviour. All six inline
+snapshots regenerated.
+
+### 31.6 Rollback
+
+`git revert <sha>` restores §30's percent-vs-SMA20 normaliser, the 24-week window, the flat
+zero-line SMA20 and the unreachable SMA50 wave + zone band. **No migration, no code, no data,
+no runtime state.** S1+ baseline remains `s0/zero-strategy-baseline` (`5b1546a`).
+
+### 31.7 Verification
+
+Measured at the end of `C-20261201-3`; full detail in `logs/2026-12-01.md`.
+
+**Canonical NVDA case (52 weeks), emitted SVG parsed back to %:**
+
+| Measure | Value | Ruling |
+| --- | --- | --- |
+| week 0 | 0.00% | ✓ `% change from week 0` |
+| close peak / trough | +32.75% / −12.82% | ✓ hurdle peak ≥ +30, deep cut ≤ −10 |
+| price crosses SMA20 | 11 | ✓ ≥ 8 (pullbacks cut the 20-week MA) |
+| price crosses SMA50 | 2 (down + recovery) | ✓ 1–4 (deep correction only) |
+| weeks below SMA50 | 6 | ✓ ≥ 3 |
+| SMA50 vs SMA20 max | +9.99 vs +18.28 | ✓ SMA50 lower/slower |
+| SMA50 / SMA20 / close range | 13.36 / 20.06 / 45.57 pts | ✓ less wavy in order |
+| SMA20/SMA50 are `<path>` curves | yes, 52 pts each | ✓ not flat lines |
+| SMA50 zone band / flat SMA20 line | removed / removed | ✓ §29 band gone |
+| paint order | bars → SMA50 → SMA20 → observed | ✓ §30 preserved |
+
+**Screen B 2y price-space weekly (DOM):** 122 bars, price crosses SMA20 10× and SMA50 1×,
+both MAs curved, `w-band` removed. **Screen C liveFrame (DOM):** 52 bars, both MAs curved
+(SMA20 y 59–100.6, SMA50 y 76.2–103.9 below it), rendered bars cross SMA20 4× / SMA50 2×.
+
+**Suites:** `test_sma_frame_layers` 47 · `test_sma_week_ruler` 19 · `test_sma_standalone` 13 —
+**79/79 OK**; full orchestrator suite **1117/1117 OK (skipped=1)**; `check-changelog.mjs`
+**156/156**; inline digest `1d4a9d8075c32692`, `--check` 6/6 OK; `node --check`, `py_compile`,
+`git diff --check` clean. Six screens re-rendered standalone and inspected. `.cursor/` and
+`docs/partnerships/` remain excluded; §24 stays `CONSOLIDATED, NOT APPROVED`; this batch does
+**not** authorise S1 implementation.
+
+> **Amended by §31 (`C-20261201-3`, 2026-12-01).** §30's "SMA20 painted after the bars" and
+> "never occluded" mechanics survive, but the underlying model is superseded: SMA20 is no
+> longer a flat zero-line and SMA50 is no longer a line the price never reaches. Both are
+> now **real moving-average curves** on a **% change from week 0** axis over **52 weeks**,
+> and the price **cuts through both**. §30's price-space `close − 11 / − 20` widening is also
+> superseded by real trailing means. §30.7 remains a truthful record of what was measured at
+> the time; §31.7 holds the corrected measurements.

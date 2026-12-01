@@ -54,3 +54,10 @@ it reads as one continuous 2px hurdle even where a retest bar cuts through it. N
 bars keep a `≥ +1.5%` wick gap, the retest descent is steeper and the cut shallower. The
 `all frames` helper, `initLayers(panel)`, dashed ghost futures (I2), percent domain and
 orange long-slow SMA50 are unchanged.
+
+## Real SMA20/SMA50 curves, 52 weeks (§31 / R4, `C-20261201-3`)
+Supersedes §29/§30 geometry. Thumbnails and overlay frames now plot **% change from week 0**
+on `−15% … +40%` over **52 weeks**, with white SMA20 and orange SMA50 as **real moving-average
+curves** the price **cuts through** — SMA20 on the pullbacks, SMA50 on the deep correction.
+The flat zero-line SMA20 and the SMA50 zone band are gone. `initLayers(panel)`, the `all
+frames` helper, dashed ghost futures (I2) and CN 涨红/跌绿 bars are unchanged.

@@ -56,3 +56,10 @@ Non-retest bars keep a `≥ +1.5%` wick gap above the line; only the 2–3 retes
 through its top. The descent is steeper and the cut shallower (`−0.8 / −1.6`). Every card
 sparkline here now reads as a bar hurdle above the white line with the orange SMA50 well
 below. The §28 toggle helper is unchanged.
+
+## Real SMA20/SMA50 curves, 52 weeks (§31 / R4, `C-20261201-3`)
+The §29/§30 wording above is superseded in geometry. The cockpit card sparklines now plot
+**% change from week 0** over a **52-week** window, and SMA20 (white) / SMA50 (orange) are
+**real moving-average curves** the weekly price **cuts through** — SMA20 on the pullbacks,
+SMA50 on the deep correction. The old flat zero-line SMA20 and the "SMA50 zone band" are gone.
+Colour legend, §28 toggle and CN 涨红/跌绿 bars unchanged.

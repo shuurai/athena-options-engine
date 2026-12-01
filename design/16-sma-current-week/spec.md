@@ -62,3 +62,11 @@ now puts SMA20 at `close − 11 ± 0.6` and SMA50 at `close − 20 ± 0.8`, leav
 still drawn over the candles so they stay visible; `variant(sym)` shifts all three series
 by the same amount, so the gap holds for NVDA / CRWD / SMCI. The WTD PREVIEW bar stays
 hollow and dashed (I3).
+
+## Real SMA20/SMA50 curves, 52 weeks (§31 / R4, `C-20261201-3`)
+Both charts changed again — this supersedes the §30 "MAs sit below" fix. The **Path reading**
+frame now plots **% change from week 0** over **52 weeks**, with white SMA20 and orange SMA50
+as **real trailing means** that the price **cuts through** (SMA20 ~11×, SMA50 on the deep
+correction). The **2y price-space weekly hero** uses real trailing means too, so its SMA20 and
+SMA50 are also crossed by price instead of pinned permanently below. The `w-band` zone fill is
+removed; `variant(sym)` still shifts all three series together. WTD PREVIEW stays hollow/dashed.

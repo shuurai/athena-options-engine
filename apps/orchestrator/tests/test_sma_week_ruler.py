@@ -70,22 +70,22 @@ class TestWeekRulerGeometry(unittest.TestCase):
         cls.frame = cls.out["frame"]
         cls.spark = cls.out["spark"]
 
-    def test_total_is_24(self):
-        self.assertEqual(self.out["total"], 24)
+    def test_total_is_52(self):
+        self.assertEqual(self.out["total"], 52)
 
     def test_frame_emits_exactly_one_line_per_week_slot(self):
-        self.assertEqual(len(week_lines(self.frame)), 24)
+        self.assertEqual(len(week_lines(self.frame)), 52)
 
     def test_spark_emits_the_same_ruler(self):
         """No per-card opt-out: identical axes across every frame (§6.4)."""
-        self.assertEqual(len(week_lines(self.spark)), 24)
+        self.assertEqual(len(week_lines(self.spark)), 52)
         self.assertEqual(week_lines(self.frame), week_lines(self.spark))
 
     def test_every_fourth_slot_is_a_major(self):
         lines = week_lines(self.frame)
         majors = [i for i, ln in enumerate(lines) if "sma-week-major" in ln]
-        self.assertEqual(majors, [0, 4, 8, 12, 16, 20])
-        self.assertEqual(len(lines) - len(majors), 18)
+        self.assertEqual(majors, list(range(0, 52, 4)))
+        self.assertEqual(len(lines) - len(majors), 39)
 
     def test_lines_are_non_scaling_and_span_the_plot_area(self):
         for ln in week_lines(self.frame):
@@ -98,14 +98,14 @@ class TestWeekRulerGeometry(unittest.TestCase):
     def test_x_positions_are_evenly_spaced_and_identical_on_both_frames(self):
         import re
         xs = [float(re.search(r'x1="([\d.]+)"', ln).group(1)) for ln in week_lines(self.frame)]
-        self.assertEqual(len(xs), 24)
+        self.assertEqual(len(xs), 52)
         self.assertAlmostEqual(xs[0], 30.0, places=1)
         self.assertAlmostEqual(xs[-1], 290.0, places=1)
         # x() emits toFixed(1), so the rounded pitch jitters by ±0.1. Assert a
-        # single uniform pitch (260/23 = 11.304…) within that rounding, not an
+        # single uniform pitch (260/51 = 5.098…) within that rounding, not an
         # exact string match on every gap.
-        pitch = (290.0 - 30.0) / 23
-        for i in range(23):
+        pitch = (290.0 - 30.0) / 51
+        for i in range(51):
             self.assertAlmostEqual(xs[i + 1] - xs[i], pitch, delta=0.11)
         spark_xs = [float(re.search(r'x1="([\d.]+)"', ln).group(1))
                     for ln in week_lines(self.spark)]
@@ -114,7 +114,7 @@ class TestWeekRulerGeometry(unittest.TestCase):
     def test_ruler_is_drawn_behind_every_shape(self):
         """First shape in the SVG must be a week line; shapes come after."""
         first_line = self.frame.index('class="sma-week')
-        for cls in ("sma-grid", "sma-guide", "sma-band", "sma-observed", "sma-ghost"):
+        for cls in ("sma-grid", "sma-band", "sma-sma20", "sma-sma50", "sma-observed", "sma-ghost"):
             self.assertLess(first_line, self.frame.index(cls), cls)
 
     def test_no_svg_text_and_no_numbers_added(self):
@@ -172,7 +172,7 @@ class TestMutationTraps(unittest.TestCase):
 
     def test_wrong_line_count_fails(self):
         broken = self.good.replace(self.lines[7], "", 1)
-        self.assertEqual(len(week_lines(broken)), 23)
+        self.assertEqual(len(week_lines(broken)), 51)
 
     def test_broken_four_week_cadence_fails(self):
         """Mutate the source: majors every 5th slot instead of 4th."""
