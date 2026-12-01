@@ -71,6 +71,8 @@
 
   .l-bars { fill: var(--price-up); }
   .l-bars.down { fill: var(--price-down); }
+  .l-wick { stroke: var(--price-up); stroke-width: 1; opacity: .8; }
+  .l-wick.down { stroke: var(--price-down); }
   .l-sma10  { fill: none; stroke: var(--sma10);  stroke-width: 1.4; }
   .l-sma20  { fill: none; stroke: var(--sma20);  stroke-width: 1.6; }
   .l-sma50  { fill: none; stroke: var(--sma50);  stroke-width: 1.6; }
@@ -84,6 +86,7 @@
   .l-trigger { stroke: #f472b6; stroke-width: 1.4; stroke-dasharray: 2 2; }
   /* not-yet-happened frames (right chart): greyed out bars + MAs */
   .l-bars.future, .l-bars.down.future { fill: #3a4350; }
+  .l-wick.future, .l-wick.down.future { stroke: #4a5560; opacity: .5; }
   .l-sma10.future,  .l-sma20.future,  .l-sma50.future,  .l-sma200.future { stroke: #4a5560; opacity: .55; }
 
   /* ---- most-similar library case (right 1/3) ---- */
@@ -228,8 +231,22 @@
       });
     }
     var start = 208;
+    var closes = all.slice(start);
+    // OHLC with per-bar variation: open = previous close, and each bar gets its
+    // own high/low wick so the bars read as real weekly candles, not a uniform row.
+    function rnd(i, salt) {
+      var x = Math.sin(seed * 71.3 + i * 13.7 + salt * 31.1) * 43758.5453;
+      return x - Math.floor(x);
+    }
+    var opens = closes.map(function (v, i) { return i ? closes[i - 1] : v; });
+    var highs = closes.map(function (v, i) {
+      return Math.max(opens[i], v) + 0.4 + rnd(i, 1) * 2.6;
+    });
+    var lows = closes.map(function (v, i) {
+      return Math.min(opens[i], v) - 0.4 - rnd(i, 2) * 2.6;
+    });
     return {
-      closes: all.slice(start),
+      closes: closes, opens: opens, highs: highs, lows: lows,
       sma10: ma(all, 10).slice(start),
       sma20: ma(all, 20).slice(start),
       sma50: ma(all, 50).slice(start),
@@ -249,9 +266,10 @@
      o.triggerIdx = a "trigger start" marker on the left chart (null = none). */
   function windowChart(s, o) {
     var W = o.W, H = o.H, L = o.L, R = o.R, T = o.T, B = o.B;
-    var closes = s.closes, a10 = s.sma10, a20 = s.sma20, a50 = s.sma50, a200 = s.sma200;
-    var lo = Math.min.apply(null, closes.concat(a200.filter(Boolean), a50.filter(Boolean))) - 1;
-    var hi = Math.max.apply(null, closes.concat(a20.filter(Boolean), a10.filter(Boolean))) + 1;
+    var closes = s.closes, opens = s.opens, highs = s.highs, lows = s.lows;
+    var a10 = s.sma10, a20 = s.sma20, a50 = s.sma50, a200 = s.sma200;
+    var lo = Math.min.apply(null, closes.concat(lows, a200.filter(Boolean), a50.filter(Boolean))) - 1;
+    var hi = Math.max.apply(null, closes.concat(highs, a20.filter(Boolean), a10.filter(Boolean))) + 1;
     var px = function (i) { return L + (i / (closes.length - 1)) * (W - L - R); };
     var py = function (v) { return T + ((hi - v) / (hi - lo)) * (H - T - B); };
     var lnRange = function (arr, from, to) {
@@ -273,14 +291,22 @@
     for (var wi = 0; wi < closes.length; wi++) {
       s2 += '<line class="l-week" x1="' + px(wi).toFixed(1) + '" y1="' + T + '" x2="' + px(wi).toFixed(1) + '" y2="' + (H - B) + '"/>';
     }
-    // weekly bars (price up red / price down green); future frames greyed
+    // weekly candles: a center wick line (high→low) + a body (open→close).
+    // Up red / down green; future frames greyed.
     var bw = (W - L - R) / closes.length * 0.6;
     closes.forEach(function (v, i) {
-      var prev = i ? closes[i - 1] : v;
-      var cls = v >= prev ? "l-bars" : "l-bars down";
-      if (i > cutoff) cls += " future";
-      var y0 = py(Math.max(v, prev)), y1 = py(Math.min(v, prev));
-      s2 += '<rect class="' + cls + '" x="' + (px(i) - bw / 2).toFixed(1) + '" y="' + y0.toFixed(1) +
+      var open = opens[i], close = v;
+      var up = close >= open;
+      var cls = up ? "l-bars" : "l-bars down";
+      var wick = up ? "l-wick" : "l-wick down";
+      var fut = i > cutoff ? " future" : "";
+      var cx = px(i).toFixed(1);
+      // wick (center line) from high to low
+      s2 += '<line class="' + wick + fut + '" x1="' + cx + '" y1="' + py(highs[i]).toFixed(1) +
+        '" x2="' + cx + '" y2="' + py(lows[i]).toFixed(1) + '"/>';
+      // body from open to close
+      var y0 = py(Math.max(open, close)), y1 = py(Math.min(open, close));
+      s2 += '<rect class="' + cls + fut + '" x="' + (px(i) - bw / 2).toFixed(1) + '" y="' + y0.toFixed(1) +
         '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, y1 - y0).toFixed(1) + '" opacity=".85"/>';
     });
     // four moving averages, painted after bars so a cross bisects the bar.
