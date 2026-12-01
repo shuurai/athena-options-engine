@@ -160,14 +160,14 @@
 
   /* ---- most-similar library cases (deterministic mapping) ---- */
   var LIB = [
-    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX" },
-    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.87, outcome: "SUCCESS", dur: "MID",  path: "GRIND_THEN_DROP", env: "HIGH_VIX" },
-    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.83, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "SECTOR_ROTATION" },
-    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.80, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX" },
-    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX" },
-    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.72, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "MARKET_CRASH" },
-    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.69, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX" },
-    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX" }
+    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 11.1 },
+    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.87, outcome: "SUCCESS", dur: "MID",  path: "GRIND_THEN_DROP", env: "HIGH_VIX", seed: 12.4 },
+    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.83, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "SECTOR_ROTATION", seed: 13.7 },
+    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.80, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX", seed: 14.9 },
+    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 16.2 },
+    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.72, outcome: "FAIL",  dur: "LONG", path: "SLOW_GRIND",      env: "MARKET_CRASH", seed: 17.5 },
+    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.69, outcome: "SUCCESS", dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX", seed: 18.8 },
+    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX", seed: 20.1 }
   ];
 
   /* ---- deterministic 260-week price series (208 warm-up + 52 recent) ----
@@ -222,12 +222,14 @@
     };
   }
 
-  /* ---- 52-week rolling window chart ---- */
-  function chartSVG(s) {
-    var W = 620, H = 190, L = 42, R = 12, T = 12, B = 20;
+  /* ---- shared 52-week window renderer (bars + four MAs) ----
+     One function for BOTH the left hero and the right mini, so line colours
+     and thickness come from the SAME CSS classes and stay identical. */
+  function windowChart(s, o) {
+    var W = o.W, H = o.H, L = o.L, R = o.R, T = o.T, B = o.B;
     var closes = s.closes, a10 = s.sma10, a20 = s.sma20, a50 = s.sma50, a200 = s.sma200;
-    var lo = Math.min.apply(null, closes.concat(a200.filter(Boolean), a50.filter(Boolean))) - 2;
-    var hi = Math.max.apply(null, closes.concat(a20.filter(Boolean), a10.filter(Boolean))) + 2;
+    var lo = Math.min.apply(null, closes.concat(a200.filter(Boolean), a50.filter(Boolean))) - 1;
+    var hi = Math.max.apply(null, closes.concat(a20.filter(Boolean), a10.filter(Boolean))) + 1;
     var px = function (i) { return L + (i / (closes.length - 1)) * (W - L - R); };
     var py = function (v) { return T + ((hi - v) / (hi - lo)) * (H - T - B); };
     var ln = function (arr) {
@@ -239,9 +241,11 @@
       return pts.join(" ");
     };
     var s2 = '<svg viewBox="0 0 ' + W + " " + H + '" class="sma-svg" role="img" aria-label="52-week rolling window">';
-    [hi, (hi + lo) / 2, lo].forEach(function (v) {
-      s2 += '<line class="grid-line" x1="' + L + '" y1="' + py(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + py(v).toFixed(1) + '"/>';
-    });
+    if (o.grid) {
+      [hi, (hi + lo) / 2, lo].forEach(function (v) {
+        s2 += '<line class="grid-line" x1="' + L + '" y1="' + py(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + py(v).toFixed(1) + '"/>';
+      });
+    }
     // weekly bars (price up red / price down green)
     var bw = (W - L - R) / closes.length * 0.6;
     closes.forEach(function (v, i) {
@@ -260,25 +264,14 @@
     return s2;
   }
 
-  /* ---- mini ghost sparkline for the most-similar case ---- */
+  /* ---- left hero: full-size 52-week window ---- */
+  function chartSVG(s) {
+    return windowChart(s, { W: 620, H: 190, L: 42, R: 12, T: 12, B: 20, grid: true });
+  }
+
+  /* ---- right mini: same window, same layers, smaller ---- */
   function miniSVG(seed) {
-    var W = 180, H = 72, L = 8, R = 6, T = 8, B = 8;
-    var obs = []; var v = 6;
-    for (var i = 0; i < 18; i++) { v += Math.sin(i * 0.7 + seed) * 3 + 0.6; obs.push(v); }
-    var fut = []; for (var j = 1; j <= 4; j++) fut.push(obs[obs.length - 1] - j * 2.1 + Math.sin(j + seed) * 1.4);
-    var lo = Math.min.apply(null, obs.concat(fut)) - 2, hi = Math.max.apply(null, obs) + 2;
-    var px = function (i) { return L + (i / (obs.length - 1)) * (W - L - R); };
-    var py = function (x) { return T + ((hi - x) / (hi - lo)) * (H - T - B); };
-    var path = function (arr, off) {
-      return arr.map(function (x, i) { return (i ? "L" : "M") + px(i + off).toFixed(1) + "," + py(x).toFixed(1); }).join(" ");
-    };
-    var s2 = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="library case shape">';
-    s2 += '<line class="grid-line" x1="' + L + '" y1="' + py(hi) + '" x2="' + (W - R) + '" y2="' + py(hi) + '"/>';
-    s2 += '<path d="' + path(obs, 0) + '" fill="none" stroke="#6b96f2" stroke-width="1.6"/>';
-    var bridge = [obs[obs.length - 1]].concat(fut);
-    s2 += '<path d="' + path(bridge, obs.length - 1) + '" fill="none" stroke="#8b98a9" stroke-width="1.3" stroke-dasharray="3 3" opacity=".5"/>';
-    s2 += "</svg>";
-    return s2;
+    return windowChart(series(seed), { W: 200, H: 80, L: 10, R: 6, T: 8, B: 8, grid: false });
   }
 
   /* ---- render one row ---- */
@@ -317,7 +310,7 @@
               '<span class="match-outcome ' + (lib.outcome === "SUCCESS" ? "success" : "failed") + '">' + lib.outcome + '</span>' +
             '</div>' +
           '</div>' +
-          miniSVG(idx * 1.3) +
+          miniSVG(lib.seed) +
         '</div>' +
       '</div>' +
     '</div>';
