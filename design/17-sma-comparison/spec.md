@@ -45,3 +45,14 @@ straddling it means the close crossed it. One **all frames** helper (three `aria
 chips) sits on the live card; `AthenaSMA.initLayers()` writes a single `body.hide-*` class, so
 it also governs scrubber re-renders, ghost cards and panel bodies with no re-render. Bars cover
 observed weeks only; future stays a dashed ghost (I2).
+
+## Percentage normalisation (§29 / R3, `C-20261201-1`)
+Live frame, all ten ghost cards and the overlay now plot **% distance from SMA20** on one fixed
+wide domain `−25% … +40%` and a taller `viewBox="0 0 300 150"` — identical axes (§6.4) survive,
+just wider. The bar stack is a hurdle **above** the white SMA20 line (peak ≈ +30%); only the
+2–3 weeks of the retest descend and cut through the top of the line. SMA50 is a long, slow
+**orange** wave ~15–19% below, never reached inside the 24-week window (crossed 10–20 weeks
+later). Axis labels, the identical-axes explainer, the per-frame numbers drawer, the similarity
+breakdown and the forecast fan are all percent now. ATR is retained **only** for the
+MAE-derived stop. Trade-duration mocks (`T → SMA50 6w / 4–9w`) are unchanged from §24 and are
+flagged as an open consistency item in §29.4.

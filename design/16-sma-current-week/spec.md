@@ -40,3 +40,12 @@ low touched it; a body straddling it means the close crossed it. One **case fram
 The 2y weekly hero above is intentionally **not** changed: it stays the price-space chart
 with its own SMA20/SMA50 lines and legend (§28.5). Bars cover observed weeks only; future
 stays a dashed ghost; no SVG text on the comparison frame.
+
+## Percentage normalisation (§29 / R3, `C-20261201-1`)
+The "Path reading" case frame now plots **% distance from SMA20** on a fixed wide domain
+`−25% … +40%` (taller `viewBox="0 0 300 150"`). Bars sit **above** the white SMA20 hurdle; only
+2–3 retest weeks cut through its top; orange SMA50 is a long slow wave far below, reached only
+10–20 weeks later. The 2y weekly hero above keeps real price-space bars — it is the
+volatility-honest view — but its moving averages now follow Finviz colours (SMA20 white,
+SMA50 orange), so the two charts speak the same MA language. The fan chart is no longer
+ATR-labelled; it uses the same percent unit. ATR stays only in risk maths (stops / sizing).

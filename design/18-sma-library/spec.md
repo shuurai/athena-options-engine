@@ -39,3 +39,11 @@ helper lives *inside* the overlay panel because that is where the frames are;
 `AthenaSMA.initLayers(panel)` wires it, and visibility is a `body.hide-*` class so the state
 survives closing and reopening the panel. Bars cover observed weeks only; future stays a
 dashed ghost (I2). No stored frame images, no price-space candles, no SVG text.
+
+## Percentage normalisation (§29 / R3, `C-20261201-1`)
+Thumbnails and overlay frames now plot **% distance from SMA20** on one fixed wide domain
+`−25% … +40%` (taller `viewBox="0 0 300 150"`). Bars form a hurdle **above** the white SMA20
+line; only 2–3 retest weeks cut through its top; orange SMA50 is a long slow wave far below and
+is never reached in-window (crossed 10–20 weeks later). Ghost futures decay toward the SMA20
+hurdle without touching SMA50. The overlay axis legend, intro copy and the three-toggle helper
+are unchanged in mechanism; only units, domain, geometry and MA colours moved.

@@ -90,8 +90,8 @@ class TestWeekRulerGeometry(unittest.TestCase):
     def test_lines_are_non_scaling_and_span_the_plot_area(self):
         for ln in week_lines(self.frame):
             self.assertIn('vector-effect="non-scaling-stroke"', ln)
-            self.assertIn('y1="10"', ln)
-            self.assertIn('y2="94"', ln)
+            self.assertIn('y1="14"', ln)
+            self.assertIn('y2="128"', ln)
             self.assertIn("x1=", ln)
             self.assertIn("x2=", ln)
 
@@ -99,12 +99,12 @@ class TestWeekRulerGeometry(unittest.TestCase):
         import re
         xs = [float(re.search(r'x1="([\d.]+)"', ln).group(1)) for ln in week_lines(self.frame)]
         self.assertEqual(len(xs), 24)
-        self.assertAlmostEqual(xs[0], 26.0, places=1)
-        self.assertAlmostEqual(xs[-1], 292.0, places=1)
+        self.assertAlmostEqual(xs[0], 30.0, places=1)
+        self.assertAlmostEqual(xs[-1], 290.0, places=1)
         # x() emits toFixed(1), so the rounded pitch jitters by ±0.1. Assert a
-        # single uniform pitch (266/23 = 11.565…) within that rounding, not an
+        # single uniform pitch (260/23 = 11.304…) within that rounding, not an
         # exact string match on every gap.
-        pitch = (292.0 - 26.0) / 23
+        pitch = (290.0 - 30.0) / 23
         for i in range(23):
             self.assertAlmostEqual(xs[i + 1] - xs[i], pitch, delta=0.11)
         spark_xs = [float(re.search(r'x1="([\d.]+)"', ln).group(1))

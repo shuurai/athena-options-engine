@@ -9,8 +9,8 @@
      initLayers() wires the §28 layer toggles (body.hide-bars|sma20|sma50)
      fixtures   deterministic, clearly-labelled sample data
 
-   Contract enforced here (§24 / §6):
-     - ONE canonical viewBox + ONE fixed ATR-relative domain for EVERY frame,
+   Contract enforced here (§24 / §6.4 / §29):
+     - ONE canonical viewBox + ONE fixed percentage domain for EVERY frame,
        so live and Top-10 ghost cards are visually comparable (§6.4).
       - No dollar amounts on comparison axes (§6.2).
       - Ghost = dashed + 0.35 opacity, visually distinct from solid observed.
@@ -22,8 +22,13 @@
   "use strict";
 
   /* ---- canonical geometry: every frame shares this exactly ------------ */
-  var GEO = { w: 300, h: 110, padL: 26, padR: 8, padT: 10, padB: 16 };
-  var DOMAIN = { min: -2.6, max: 3.2 };          // (close - SMA20) / ATR units
+  /* §29 / R3: the vertical axis is PERCENT distance from SMA20, not ATR.
+     0 = the SMA20 hurdle. The domain is deliberately wide (−25% … +40%) so the
+     two hurdles read differently: the weekly bar stack sits well ABOVE the line
+     (peak ≈ +30%) and only the 2–3 week retest cuts through its top, while SMA50
+     is a long slow wave ~15–19% BELOW and is not reached inside the window. */
+  var GEO = { w: 300, h: 150, padL: 30, padR: 10, padT: 14, padB: 22 };
+  var DOMAIN = { min: -25, max: 40 };            // percent vs SMA20
   var TOTAL = 24;                                 // fixed frame window (identical axes)
 
   function esc(s) {
@@ -75,34 +80,37 @@
         '" y2="' + (GEO.h - GEO.padB) + '"/>';
     }
 
-    // grid
-    [3, 1, -1].forEach(function (v) {
+    // grid — faint horizontal guides at fixed percent steps, identical on all frames
+    [30, 15, 0, -15].forEach(function (v) {
       s += '<line class="sma-grid" x1="' + GEO.padL + '" y1="' + y(v).toFixed(1) +
         '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(v).toFixed(1) + '"/>';
     });
 
-    /* ---- R2 layers (§28): weekly bars + SMA20 + SMA50 ------------------
-       All three live in the SAME canonical ATR-relative space, so §6.4
-       identical axes and I5 (no dollar amounts) both survive. Visibility is
-       CSS-driven (body.hide-bars / hide-sma20 / hide-sma50) so one toggle
-       affects every frame on the screen with no re-render. Bars cover
-       OBSERVED weeks only — the future stays a dashed ghost line (I2). */
+    /* ---- R2/R3 layers (§28 + §29): weekly bars + SMA20 + SMA50 ---------
+       All three live in the SAME canonical PERCENT space, so §6.4 identical
+       axes and I5 (no dollar amounts) both survive. Visibility is CSS-driven
+       (body.hide-bars / hide-sma20 / hide-sma50) so one toggle affects every
+       frame on the screen with no re-render. Bars cover OBSERVED weeks only —
+       the future stays a dashed ghost line (I2). */
     var seed = 0;
     for (var si = 0; si < obs.length; si++) seed += obs[si] * (si + 1);
 
-    // SMA50 zone band (joins the SMA50 toggle group) — a band, never a pass/fail line
-    s += '<rect class="sma-band sma-sma50-zone" x="' + GEO.padL + '" y="' + y(-1.6).toFixed(1) +
-      '" width="' + (GEO.w - GEO.padL - GEO.padR) + '" height="' + (y(-2.2) - y(-1.6)).toFixed(1) + '"/>';
+    // SMA50 zone band (joins the SMA50 toggle group) — a band, never a pass/fail line.
+    // It sits around the SMA50 wave, far below the line, never at it (§29.3.4).
+    s += '<rect class="sma-band sma-sma50-zone" x="' + GEO.padL + '" y="' + y(-14).toFixed(1) +
+      '" width="' + (GEO.w - GEO.padL - GEO.padR) + '" height="' + (y(-20) - y(-14)).toFixed(1) + '"/>';
 
-    // SMA50 curve: (SMA50 - SMA20) / ATR, deterministic, observed weeks only
+    // SMA50: a LONG, SLOW, LOW-CURVATURE wave — one drift across the window with a
+    // shallow tilt, no short-period oscillation. "Less wavy than SMA20" is expressed
+    // as wavelength here: SMA20 is the zero reference by construction (§29.4).
     if (obs.length > 1) {
       var sma50 = obs.map(function (_v, i) {
-        return -2.06 + 0.021 * i + 0.11 * Math.sin(i * 0.55 + seed * 0.21);
+        return -15.0 - 0.16 * i + 0.9 * Math.sin(i * 0.30 + seed * 0.004);
       });
       s += '<path class="sma-sma50" d="' + path(sma50, 0) + '"/>';
     }
 
-    // SMA20 = 0 on a (close - SMA20)/ATR axis — first-class line (was a faint guide)
+    // SMA20 = 0 on a percent-from-SMA20 axis — the hurdle itself, white, first-class
     s += '<line class="sma-guide sma-sma20" vector-effect="non-scaling-stroke" x1="' + GEO.padL +
       '" y1="' + y(0).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(0).toFixed(1) + '"/>';
 
@@ -113,24 +121,26 @@
         '" width="' + (x1 - x0).toFixed(1) + '" height="' + (GEO.h - GEO.padT - GEO.padB) + '"/>';
     });
 
-    /* WEEK BARS: per-week OHLC in ATR units. A wick reaching y=0 means the
-       week's LOW touched SMA20; a body straddling 0 means the close crossed
-       it. That is the retest signal a single close-line cannot show (§28.2). */
+    /* WEEK BARS: per-week OHLC in percent. The bar STACK is a hurdle sitting ABOVE
+       the SMA20 line; only the 2–3 weeks of the retest descend far enough to cut
+       through the top of the line. That is the retest signal a close-line cannot
+       show, and the reason the domain is wide (§29.2 / R3). */
     if (obs.length) {
-      var barW = (GEO.w - GEO.padL - GEO.padR) / (TOTAL - 1) * 0.54;
+      var barW = (GEO.w - GEO.padL - GEO.padR) / (TOTAL - 1) * 0.36;
       s += '<g class="sma-bars">';
       for (var bi = 0; bi < obs.length; bi++) {
         var bc = obs[bi];
-        var bo = bi > 0 ? obs[bi - 1] : bc - 0.22;
+        var bo = bi > 0 ? obs[bi - 1] : bc - 3.4;
         var up = bc >= bo;
         var cls = up ? "up" : "down";
-        var wh = 0.15 + 0.13 * Math.abs(Math.sin(bi * 1.63 + seed * 0.37));
-        var wl = 0.15 + 0.13 * Math.abs(Math.cos(bi * 1.11 + seed * 0.29));
+        // wick lengths are percent-scale: 1.6–3.6 points beyond the body
+        var wh = 1.6 + 2.0 * Math.abs(Math.sin(bi * 1.63 + seed * 0.07));
+        var wl = 1.6 + 2.0 * Math.abs(Math.cos(bi * 1.11 + seed * 0.05));
         var bh = Math.max(bo, bc) + wh;
         var bl = Math.min(bo, bc) - wl;
         var bx = x(bi);
         var yt = y(Math.max(bo, bc));
-        var yb = Math.max(yt + 1.6, y(Math.min(bo, bc)));
+        var yb = Math.max(yt + 1.8, y(Math.min(bo, bc)));
         s += '<line class="sma-bar-wick ' + cls + '" vector-effect="non-scaling-stroke" x1="' +
           bx.toFixed(1) + '" y1="' + y(bh).toFixed(1) + '" x2="' + bx.toFixed(1) +
           '" y2="' + y(bl).toFixed(1) + '"/>';
@@ -185,12 +195,14 @@
   }
 
   /* ---- fan(): 5/50/95 percentile bands, never one line -------------- */
-  /* o = { p05:[], p50:[], p95:[], labels:[] } */
+  /* o = { p05:[], p50:[], p95:[], labels:[] }
+     §29: same PERCENT-vs-SMA20 unit and the same fixed domain as the case
+     frames, so a reader never has to switch units mid-screen. */
   function fan(o) {
     o = o || {};
     var p05 = o.p05 || [], p50 = o.p50 || [], p95 = o.p95 || [];
     var W = 560, H = 150, L = 34, R = 12, T = 12, B = 22;
-    var lo = -3, hi = 3;
+    var lo = DOMAIN.min, hi = DOMAIN.max;
     var px = function (i) { return L + (i / (p50.length - 1)) * (W - L - R); };
     var py = function (v) { return T + ((hi - v) / (hi - lo)) * (H - T - B); };
     var poly = function (a, b) {
@@ -199,9 +211,9 @@
       return up.concat(dn).join(" ");
     };
     var s = '<svg viewBox="0 0 ' + W + " " + H + '" class="sma-svg" role="img" aria-label="forecast fan 5 50 95 percentile">';
-    [3, 0, -3].forEach(function (v) {
+    [hi, (hi + lo) / 2, lo].forEach(function (v) {
       s += '<line class="sma-grid" x1="' + L + '" y1="' + py(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + py(v).toFixed(1) + '"/>';
-      s += '<text class="sma-axis" x="2" y="' + (py(v) + 3).toFixed(1) + '">' + (v > 0 ? "+" : "") + v + "×ATR</text>";
+      s += '<text class="sma-axis" x="2" y="' + (py(v) + 3).toFixed(1) + '">' + (v > 0 ? "+" : "") + Math.round(v) + "%</text>";
     });
     if (p05.length) s += '<polygon class="f-band-outer" points="' + poly(p95, p05) + '"/>';
     if (p50.length) {
@@ -260,30 +272,39 @@
   }
 
   /* ---- deterministic fixtures (clearly NOT live data) ---------------- */
-  var hill = [0.4, 0.8, 1.3, 1.9, 2.4, 2.7, 2.6, 2.2, 1.7, 1.2, 0.8, 0.3];
-  var retest = hill.concat([0.1, 0.5, 0.9, 0.6, 0.2, -0.2, -0.7]);
+  /* §29.3.3: ONE canonical 24-week shape in percent-vs-SMA20, shaped exactly the
+     way the operator describes the hurdle:
+       0–11  hill — the bar stack sits ABOVE the line, peaking about +30%
+       12–16 first retest — the drop descends and only 2 weeks (15–16) cut
+             through the TOP of the SMA20 hurdle
+       17–20 second rally after the retest
+       21–23 roll over and head down — SMA50 (~−16%) is NOT reached in-window,
+             because the SMA50 cross is a 10–20 week later event (§29.3.4) */
+  var PATH = [7, 11, 16, 21, 25, 28, 30, 30, 29, 27, 25, 22,
+              17, 10, 3, -1.2, -2.4, 1, 7, 12, 16, 18, 16, 13];
+  var hill = PATH.slice(0, 12);
   function shift(arr, d) { return arr.map(function (v) { return v + d; }); }
-  function wobble(arr, k) { return arr.map(function (v, i) { return v + Math.sin(i * 1.7 + k) * 0.18; }); }
+  function wobble(arr, k) { return arr.map(function (v, i) { return v + Math.sin(i * 1.7 + k) * 1.6; }); }
 
   var CASES = [
-    { sym: "NVDA", name: "NVIDIA", state: "trig", stateLabel: "TRIGGERED", day: 6, path: "RE_TEST", conf: "mid",
-      observed: shift(wobble(hill.slice(0, 10), 1), 0.2), triggerIdx: 7,
-      subphases: [{ at: 8, len: 2, label: "RE_TEST" }],
+    { sym: "NVDA", name: "NVIDIA", state: "trig", stateLabel: "TRIGGERED", day: 16, path: "RE_TEST", conf: "mid",
+      observed: PATH.slice(0, 17), triggerIdx: 13,
+      subphases: [{ at: 13, len: 4, label: "RE_TEST" }],
       tt: "6w (4–9w)", tp: "SMA50 zone", r: "+1.8R", heat: "1.0%", flags: ["EARNINGS_NEAR"] },
-    { sym: "CRWD", name: "CrowdStrike", state: "setup", stateLabel: "SETUP", day: 2, path: "CLEAN_DROP", conf: "low",
-      observed: shift(hill.slice(6, 12), -0.1), triggerIdx: null,
+    { sym: "CRWD", name: "CrowdStrike", state: "setup", stateLabel: "SETUP", day: 10, path: "CLEAN_DROP", conf: "low",
+      observed: wobble(hill.slice(0, 11), 0.6), triggerIdx: null,
       subphases: [], tt: "8w (5–12w)", tp: "SMA50 zone", r: "+1.4R", heat: "0.9%", flags: ["NO_PRIOR_HILL"] },
-    { sym: "SMCI", name: "Super Micro", state: "intrade", stateLabel: "IN_TRADE", day: 11, path: "GRIND", conf: "high",
-      observed: shift(wobble(retest, 3), -0.2), triggerIdx: 7,
-      subphases: [{ at: 11, len: 4, label: "GRIND" }], tt: "3w (2–5w)", tp: "SMA50 zone", r: "+2.1R", heat: "1.0%", flags: [] },
-    { sym: "PLTR", name: "Palantir", state: "watch", stateLabel: "WATCH", day: 0, path: "SHARP_HILL", conf: "low",
-      observed: hill.slice(0, 8), triggerIdx: null,
+    { sym: "SMCI", name: "Super Micro", state: "intrade", stateLabel: "IN_TRADE", day: 20, path: "GRIND", conf: "high",
+      observed: PATH.slice(0, 21), triggerIdx: 13,
+      subphases: [{ at: 17, len: 4, label: "GRIND" }], tt: "3w (2–5w)", tp: "SMA50 zone", r: "+2.1R", heat: "1.0%", flags: [] },
+    { sym: "PLTR", name: "Palantir", state: "watch", stateLabel: "WATCH", day: 7, path: "SHARP_HILL", conf: "low",
+      observed: PATH.slice(0, 8), triggerIdx: null,
       subphases: [], tt: "—", tp: "—", r: "—", heat: "—", flags: ["BELOW_SMA50?"] },
-    { sym: "MU", name: "Micron", state: "watch", stateLabel: "WATCH", day: 0, path: "WIDE_HILL", conf: "low",
-      observed: wobble(hill.slice(0, 9), 5), triggerIdx: null,
+    { sym: "MU", name: "Micron", state: "watch", stateLabel: "WATCH", day: 9, path: "WIDE_HILL", conf: "low",
+      observed: wobble(hill.slice(0, 10), 4.2), triggerIdx: null,
       subphases: [], tt: "—", tp: "—", r: "—", heat: "—", flags: [] },
-    { sym: "APP", name: "AppLovin", state: "setup", stateLabel: "SETUP", day: 3, path: "STEPS", conf: "mid",
-      observed: shift(hill.slice(5, 12), 0.1), triggerIdx: null,
+    { sym: "APP", name: "AppLovin", state: "setup", stateLabel: "SETUP", day: 14, path: "STEPS", conf: "mid",
+      observed: PATH.slice(4, 15), triggerIdx: null,
       subphases: [], tt: "7w (4–11w)", tp: "SMA50 zone", r: "+1.6R", heat: "0.8%", flags: ["BORROW_UNKNOWN"] }
   ];
 
@@ -299,11 +320,17 @@
     { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", dur: "MID", path: "RE_TEST_DROP", env: "LOW_VIX" },
     { id: "C-0082", sym: "WDAY", date: "2024-09", score: 0.63, outcome: "SUCCESS", dur: "SHORT", path: "CLEAN_DROP", env: "LOW_VIX" }
   ];
-  // future tails — forecast aids ONLY, never in the match (I2)
+  // future tails — forecast aids ONLY, never in the match (I2). Each ghost decays
+  // toward the SMA20 hurdle across its 6 future weeks but stays far above SMA50,
+  // because the SMA50 cross is a 10–20 week later event (§29.3.4).
   LIB.forEach(function (c, k) {
-    c.observed = shift(wobble(hill.slice(0, 10), k), (k % 3 - 1) * 0.25);
-    c.future = [-0.1, -0.4, -0.8, -1.2, -1.5, -1.7, -1.9].map(function (v, i) {
-      return v + Math.sin(i + k) * 0.12 - (c.outcome === "SUCCESS" ? 0 : 0.3);
+    var n = 10 + (k % 3);
+    c.observed = wobble(PATH.slice(0, n), k * 0.9);
+    var start = c.observed[c.observed.length - 1];
+    c.future = [1, 2, 3, 4, 5, 6].map(function (i) {
+      return start * (1 - i / 7)
+        - (c.outcome === "SUCCESS" ? 0 : 2.5)
+        + Math.sin(i + k) * 1.1;
     });
   });
 

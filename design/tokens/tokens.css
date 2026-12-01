@@ -65,9 +65,9 @@
   --ath-pnl-loss: #f7931a;      /* strategy P&L · amber  (distinct from price) */
   --ath-observed: #6b96f2;      /* live case · solid observed path */
   --ath-ghost: #9aa5b1;         /* library future · dashed, 35% opacity */
-  --ath-sma20: #22d3ee;
-  --ath-sma50: #a78bfa;
-  --ath-trigger: #f7931a;
+  --ath-sma20: #ffffff;         /* SMA20 · white (Finviz-style, C-20261201-1 §29.3) */
+  --ath-sma50: #ff8f1f;         /* SMA50 · orange (Finviz-style) */
+  --ath-trigger: #eab308;       /* T0 anchor · yellow, kept clear of the orange MA */
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;

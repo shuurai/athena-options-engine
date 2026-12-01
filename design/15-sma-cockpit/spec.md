@@ -38,3 +38,11 @@ low touched it. One **card frames** helper with three `aria-pressed` chips sits 
 board, outside the re-rendered region; `AthenaSMA.initLayers()` stores visibility as a
 `body.hide-*` class so all card frames follow a single click. Bars cover observed weeks only;
 future stays a dashed ghost. No price-space candles, no SVG text.
+
+## Percentage normalisation (§29 / R3, `C-20261201-1`)
+Card frames now plot **% distance from SMA20** on a fixed `−25% … +40%` domain with a taller
+`viewBox="0 0 300 150"`, so a $20 stock and a $500 stock are directly comparable. The bar stack
+is a hurdle **above** the white SMA20 line (peak ≈ +30%); only 2–3 weeks of the retest cut through
+its top. SMA50 is a long, slow **orange** wave ~15–19% below and is not reached in-window
+(crossed 10–20 weeks later). SMA20 is **white**, SMA50 **orange** (Finviz); the colour legend
+below names both. The §28 toggle helper and the CN 涨红/跌绿 bar colours are unchanged.

@@ -106,25 +106,24 @@
 .sma-week { stroke: #1b2430; stroke-width: 1; }
 .sma-week-major { stroke: #2b3746; }
 
-/* ---- case-frame layers (§28 / R2): bars + SMA20 + SMA50 ---------------
-   All three sit in the SAME canonical ATR-relative space as the observed
-   path, so the identical-axes comparison (§6.4) and "no dollar amounts on
-   comparison axes" (I5) both still hold. The point of the bars: a wick
-   reaching the SMA20 line means that week's LOW touched SMA20, and a body
-   straddling it means the close crossed — neither is visible on a
-   close-only line (§28.2). Visibility is CSS-driven so ONE control on the
-   screen hides/shows the layer on the live frame, every ghost card and
-   every panel body at once, with no re-render and no per-frame state. */
-.sma-bar-wick { stroke-width: 1; opacity: .85; }
-.sma-bar-body { opacity: .78; }
+/* ---- case-frame layers (§28 / R2 + §29 / R3): bars + SMA20 + SMA50 ----
+   All three sit in the SAME canonical PERCENT space as the observed path, so
+   the identical-axes comparison (§6.4) and "no dollar amounts on comparison
+   axes" (I5) both still hold. The point of the bars: the bar stack is a hurdle
+   ABOVE the SMA20 line, and only the 2–3 weeks of the retest cut through the
+   top of it — invisible on a close-only line (§29.2). Visibility is CSS-driven
+   so ONE control on the screen hides/shows the layer on the live frame, every
+   ghost card and every panel body at once, with no re-render. */
+.sma-bar-wick { stroke-width: 1.2; opacity: .9; }
+.sma-bar-body { opacity: .8; }
 .sma-bar-wick.up,   .sma-bar-body.up   { stroke: var(--ath-price-up);   fill: var(--ath-price-up); }
 .sma-bar-wick.down, .sma-bar-body.down { stroke: var(--ath-price-down); fill: var(--ath-price-down); }
 
-/* SMA20 = the zero line of the ATR axis: now a first-class line, not a hint */
-.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 1.4; stroke-dasharray: none; opacity: .95; }
-/* SMA50 = (SMA50 - SMA20) / ATR, a real curve below the axis on these cases */
-.sma-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.4; opacity: .85; stroke-linejoin: round; }
-.sma-sma50-zone { fill: var(--ath-sma50); opacity: .06; }
+/* SMA20 = the zero line of the percent axis: white, first-class (Finviz, §29.3) */
+.sma-sma20 { stroke: var(--ath-sma20); stroke-width: 1.6; stroke-dasharray: none; opacity: 1; }
+/* SMA50 = the long slow wave ~15–19% below: orange (Finviz, §29.3) */
+.sma-sma50 { fill: none; stroke: var(--ath-sma50); stroke-width: 1.6; opacity: .9; stroke-linejoin: round; }
+.sma-sma50-zone { fill: var(--ath-sma50); opacity: .07; }
 
 /* shared layer switches — one class on <body>, every frame follows */
 body.hide-bars   .sma-bars    { display: none; }
@@ -151,7 +150,7 @@ body.hide-sma50  .sma-sma50-zone { display: none; }
   color: var(--site-text-4); letter-spacing: .03em;
 }
 .sma-axislabels .a-zero { color: var(--ath-sma20); }
-.sma-axislabels .a-zone { color: #c4b5fd; }
+.sma-axislabels .a-zone { color: var(--ath-sma50); }
 .sma-axislabels .a-t0 { color: var(--ath-trigger); }
 .sma-axislabels .a-week { color: var(--site-text-3); }
 .sma-axislabels .a-bars { color: var(--ath-price-up); }

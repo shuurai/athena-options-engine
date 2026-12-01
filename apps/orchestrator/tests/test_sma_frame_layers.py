@@ -1,20 +1,18 @@
-"""C-20261130-5: every case frame carries week bars + SMA20 + SMA50, toggleable.
+"""Case frames: percent normalisation, wider domain, hurdle geometry, Finviz MAs.
 
-A Node/vm harness executes the canonical `design/shared/sma.js` and calls
-`AthenaSMA.frame()` / `spark()` so the guard measures *emitted SVG*, not source
-text. Standing rule (2026-09-29): every new check gets a mutation test that
-fails when the ruling is broken.
+Covers §28 (three toggleable layers) as amended by §29 / R3 (`C-20261201-1`):
+  * `(value − SMA20) / SMA20 × 100`, fixed domain `−25% … +40%`, viewBox `300 × 150`;
+  * the weekly bar stack is a hurdle ABOVE SMA20; only 2–3 weeks of the retest cut
+    through the TOP of the line;
+  * SMA50 is a long, slow, low-curvature orange wave well below, reached only
+    10–20 weeks later and therefore NOT reached inside the 24-week window;
+  * SMA20 white / SMA50 orange (Finviz); T0 yellow; bars stay CN 涨红 / 跌绿.
 
-Ruling under test — docs/plan/16-athena-sma.md §28.3 (R2):
-  - all three layers live in the SAME canonical ATR-relative space, so §6.4
-    identical axes and I5 (no dollar amounts on comparison axes) still hold;
-  - a wick reaching `y = 0` means that week's LOW touched SMA20, and a body
-    straddling `0` means the close crossed it — the retest signal a close-only
-    line cannot show;
-  - bars cover OBSERVED weeks only; the future stays a dashed ghost line (I2);
-  - visibility is CSS-driven (`body.hide-bars|hide-sma20|hide-sma50`) so one
-    control on a screen switches the layer on the live frame, every ghost card
-    and every panel body at once, with no re-render and no per-frame state.
+A Node/vm harness executes the canonical `design/shared/sma.js` and parses the
+*emitted SVG* back into percent units, so the guards measure the rendered drawing,
+not source text. Standing rule (2026-09-29): every new check has a mutation test
+that fails when the ruling is broken, and any on-disk mutation is restored
+byte-identically.
 """
 from __future__ import annotations
 
@@ -30,18 +28,19 @@ ROOT = Path(__file__).resolve().parents[3]
 DESIGN = ROOT / "design"
 SMA_JS = DESIGN / "shared" / "sma.js"
 SMA_CSS = DESIGN / "shared" / "sma.css"
+TOKENS = DESIGN / "tokens" / "tokens.css"
 GENERATOR = DESIGN / "shared" / "inline_assets.py"
 
 CANVAS_DIRS = (
     "15-sma-cockpit", "16-sma-current-week", "17-sma-comparison",
     "18-sma-library", "19-sma-universe", "20-sma-trade-request",
 )
-# Screens that actually render a case frame, and therefore carry the helper.
 FRAME_SCREENS = ("15-sma-cockpit", "16-sma-current-week",
                  "17-sma-comparison", "18-sma-library")
 
-# 7 observed weeks (3 positive, 4 non-positive) + a 2-week future tail, so the
-# fixture exercises bars on both sides of the SMA20 zero line.
+# Executes sma.js with a stub window (no DOM), renders the canonical NVDA case
+# (17 observed weeks: hill -> 2-week pierce -> second rally), a synthetic
+# 7-week frame, a spark and a fan, then parses the emitted SVG back to percent.
 HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
@@ -49,31 +48,43 @@ const sandbox = { window: {} };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox, { filename: 'sma.js' });
 const S = sandbox.window.AthenaSMA;
-const OBS = [0, 1, 2, 1, 0, -1, -1.5];
-const FUT = [-1.8, -2.0];
+const G = S.GEO, D = S.DOMAIN;
+const toPct = yy => D.max - ((yy - G.padT) / (G.h - G.padT - G.padB)) * (D.max - D.min);
+
+const live = S.fixtures.cases[0];
+const OBS = [7, 11, 16, 21, 25, 28, 30];
+const FUT = [12, 8, 4];
 const frame = S.frame({
-  observed: OBS, future: FUT, triggerIdx: 3,
-  subphases: [{ at: 4, len: 2, label: 'RE_TEST' }],
-  zipper: true, preview: true
+  observed: live.observed, future: [], triggerIdx: live.triggerIdx,
+  subphases: live.subphases, preview: true
 });
-const spark = S.spark({ observed: [0, 1, 2, 1, 0, -1], triggerIdx: 3 });
+const synthetic = S.frame({ observed: OBS, future: FUT, triggerIdx: 3 });
+const spark = S.spark({ observed: OBS, triggerIdx: 3 });
+const fan = S.fan({ p05: [-4, -12, -18, -22, -24], p50: [2, -3, -8, -13, -17],
+                    p95: [9, 7, 3, -2, -6] });
+
+const bodies = [...frame.matchAll(/<rect class="sma-bar-body (up|down)" x="[^"]*" y="([^"]*)" width="([^"]*)" height="([^"]*)"\/>/g)]
+  .map(m => ({ cls: m[1], hi: toPct(+m[2]), lo: toPct(+m[2] + +m[4]), w: +m[3] }));
+const wicks = [...frame.matchAll(/<line class="sma-bar-wick (up|down)"[^>]*x1="[^"]*" y1="([^"]*)" x2="[^"]*" y2="([^"]*)"\/>/g)]
+  .map(m => ({ cls: m[1], hi: toPct(+m[2]), lo: toPct(+m[3]) }));
+const sm20 = frame.match(/<line class="sma-guide sma-sma20"[^>]*>/)[0];
+const sm50 = frame.match(/<path class="sma-sma50" d="([^"]*)"\/>/)[1]
+  .replace(/^M/, '').split(' L').map(seg => toPct(+seg.split(',')[1]));
 process.stdout.write(JSON.stringify({
-  frame: frame, spark: spark, obs: OBS.length, fut: FUT.length,
-  hasInitLayers: typeof S.initLayers === 'function',
-  total: S.TOTAL
+  frame: frame, synthetic: synthetic, spark: spark, fan: fan,
+  obs: live.observed.slice(), obsCount: live.observed.length,
+  futCount: FUT.length, total: S.TOTAL, geo: G, domain: D,
+  bodies: bodies, wicks: wicks, sm20: sm20, sm50: sm50,
+  sm20pct: toPct(+sm20.match(/y1="([^"]*)"/)[1]),
+  hasInitLayers: typeof S.initLayers === 'function'
 }));
 """
-
-# y(0) on the canonical domain: padT 10 + ((3.2-0)/5.8) * (110-10-16) = 56.34
-Y_ZERO = "56.3"
 
 
 def run_harness(source: Path | None = None) -> dict:
     src = source or SMA_JS
-    r = subprocess.run(
-        ["node", "-e", HARNESS, str(src)],
-        capture_output=True, text=True, cwd=str(ROOT),
-    )
+    r = subprocess.run(["node", "-e", HARNESS, str(src)],
+                       capture_output=True, text=True, cwd=str(ROOT))
     if r.returncode != 0:
         raise AssertionError("node harness failed: " + r.stdout + r.stderr)
     return json.loads(r.stdout)
@@ -95,20 +106,47 @@ def run_mutated(old: str, new: str) -> dict:
         tmp.unlink()
 
 
-def tags(svg: str, pattern: str) -> list[str]:
-    return re.findall(pattern, svg)
-
-
 def wicks(svg: str) -> list[str]:
-    return tags(svg, r'<line class="sma-bar-wick[^"]*"[^>]*>')
+    return re.findall(r'<line class="sma-bar-wick[^"]*"[^>]*>', svg)
 
 
 def bodies(svg: str) -> list[str]:
-    return tags(svg, r'<rect class="sma-bar-body[^"]*"[^>]*>')
+    return re.findall(r'<rect class="sma-bar-body[^"]*"[^>]*>', svg)
 
 
-def attr(tag: str, name: str) -> float:
-    return float(re.search(name + r'="(-?[\d.]+)"', tag).group(1))
+class TestPercentageContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.out = run_harness()
+        cls.frame = cls.out["frame"]
+
+    def test_total_is_24(self):
+        self.assertEqual(self.out["total"], 24)
+
+    def test_domain_is_wide_and_fixed(self):
+        """§29.3.2: −25% … +40% (65 points), not the old 5.8 ATR units."""
+        self.assertEqual(self.out["domain"], {"min": -25, "max": 40})
+        self.assertGreaterEqual(self.out["domain"]["max"] - self.out["domain"]["min"], 60)
+
+    def test_viewbox_is_taller_so_the_range_is_rendered(self):
+        self.assertEqual(self.out["geo"]["w"], 300)
+        self.assertEqual(self.out["geo"]["h"], 150)
+        self.assertIn('viewBox="0 0 300 150"', self.frame)
+
+    def test_sma20_is_at_zero_percent(self):
+        self.assertAlmostEqual(self.out["sm20pct"], 0.0, delta=0.05)
+        self.assertIn('y1="84.2"', self.out["sm20"])
+        self.assertIn('y2="84.2"', self.out["sm20"])
+
+    def test_no_atr_units_and_no_svg_text_in_the_case_frame(self):
+        self.assertNotIn("ATR", self.frame)
+        self.assertNotIn("<text", self.frame)
+        self.assertNotIn("$", self.frame)
+
+    def test_fan_uses_the_same_percent_unit_not_atr(self):
+        """One unit per screen: the forecast fan is % too (§29.6)."""
+        self.assertIn("%", self.out["fan"])
+        self.assertNotIn("×ATR", self.out["fan"])
 
 
 class TestWeekBars(unittest.TestCase):
@@ -116,95 +154,146 @@ class TestWeekBars(unittest.TestCase):
     def setUpClass(cls):
         cls.out = run_harness()
         cls.frame = cls.out["frame"]
+        cls.syn = cls.out["synthetic"]
 
     def test_one_wick_and_one_body_per_observed_week(self):
-        self.assertEqual(len(wicks(self.frame)), self.out["obs"])
-        self.assertEqual(len(bodies(self.frame)), self.out["obs"])
+        self.assertEqual(len(wicks(self.frame)), self.out["obsCount"])
+        self.assertEqual(len(bodies(self.frame)), self.out["obsCount"])
 
     def test_bars_never_cover_the_future(self):
         """§28.3 / I2: the future stays a dashed ghost line, never bars."""
-        self.assertGreater(self.out["fut"], 0, "fixture must have a future tail")
-        self.assertEqual(len(wicks(self.frame)), self.out["obs"])
-        self.assertNotEqual(len(wicks(self.frame)), self.out["obs"] + self.out["fut"])
+        self.assertEqual(len(wicks(self.syn)), 7)
+        self.assertNotEqual(len(wicks(self.syn)), 7 + self.out["futCount"])
+        self.assertIn("sma-ghost", self.syn)
 
     def test_bars_are_drawn_behind_the_observed_path(self):
-        i_bars = self.frame.index('<g class="sma-bars"')
+        # The canonical live case has no future tail; use the synthetic frame
+        # (which has one) for the ghost assertion.
+        i_bars = self.syn.index('<g class="sma-bars"')
         for cls in ("sma-area", "sma-observed", "sma-ghost"):
-            self.assertLess(i_bars, self.frame.index(cls), cls)
+            self.assertLess(i_bars, self.syn.index(cls), cls)
+        for cls in ("sma-area", "sma-observed"):
+            self.assertLess(self.frame.index('<g class="sma-bars"'),
+                            self.frame.index(cls), cls)
 
     def test_every_body_is_a_rect_with_positive_width(self):
-        for b in bodies(self.frame):
-            self.assertGreater(attr(b, "width"), 0)
-            self.assertGreaterEqual(attr(b, "height"), 1.6)
+        for b in self.out["bodies"]:
+            self.assertGreater(b["w"], 0)
+            self.assertGreater(b["hi"], b["lo"])
 
     def test_wick_extends_past_the_body_on_both_sides(self):
-        """A wick is high->low; the body is open->close. High must be above the
-        body's top and low below its bottom, otherwise it is not an OHLC bar."""
-        for w, b in zip(wicks(self.frame), bodies(self.frame)):
-            top, bottom = attr(w, "y1"), attr(w, "y2")
-            body_top = attr(b, "y")
-            self.assertLess(top, body_top + 0.05, w)
-            self.assertGreater(bottom, body_top, w)
+        for w, b in zip(self.out["wicks"], self.out["bodies"]):
+            self.assertGreater(w["hi"], b["hi"], "high must exceed the body top")
+            self.assertLess(w["lo"], b["lo"], "low must undershoot the body bottom")
 
     def test_direction_class_follows_close_versus_previous_close(self):
         obs = self.out["obs"]
-        src = run_harness()["frame"]
-        classes = re.findall(r'<rect class="sma-bar-body (up|down)"', src)
-        self.assertEqual(len(classes), obs)
-        # fixture closes: 0, 1, 2, 1, 0, -1, -1.5. Bar 0 has no predecessor, so
-        # it uses a synthetic open of close - 0.22 and is the only inferred one.
-        expected = ["up", "up", "up", "down", "down", "down", "down"]
-        self.assertEqual(classes, expected)
+        expected = ["up" if obs[i] >= (obs[i - 1] if i else obs[0] - 3.4)
+                    else "down" for i in range(len(obs))]
+        self.assertEqual([b["cls"] for b in self.out["bodies"]], expected)
 
     def test_up_and_down_use_the_cn_price_palette(self):
-        """U6: 涨红 / 跌绿 — bars are price, never P&L."""
         css = SMA_CSS.read_text(encoding="utf-8")
         self.assertIn(".sma-bar-wick.up,   .sma-bar-body.up   { stroke: var(--ath-price-up);   fill: var(--ath-price-up); }", css)
         self.assertIn(".sma-bar-wick.down, .sma-bar-body.down { stroke: var(--ath-price-down); fill: var(--ath-price-down); }", css)
 
 
-class TestZeroLineAndSma50(unittest.TestCase):
+class TestHurdleGeometry(unittest.TestCase):
+    """The operator's R3 geometry: bars above the line, 2–3 week pierce only."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = run_harness()
+        cls.b = cls.out["bodies"]
+        cls.n = len(cls.b)
+
+    def test_bar_stack_sits_above_sma20_for_the_bulk_of_the_window(self):
+        above = [b for b in self.b if b["lo"] > 0]
+        self.assertGreaterEqual(len(above) / self.n, 0.8)
+        self.assertEqual(len(above), self.n - 2)
+
+    def test_only_two_to_three_weeks_cut_through_the_top_of_the_line(self):
+        pierce = [b for b in self.b if b["lo"] <= 0 and b["lo"] > -5]
+        self.assertIn(len(pierce), (2, 3))
+        self.assertEqual(len(pierce), 2)
+
+    def test_price_does_not_collapse_deep_below_the_hurdle(self):
+        self.assertEqual([b for b in self.b if b["lo"] <= -5], [])
+
+    def test_the_hill_forms_a_bigger_hurdle_above_the_line(self):
+        self.assertGreaterEqual(max(b["hi"] for b in self.b), 25)
+
+    def test_wick_touches_are_confined_to_the_retest_weeks(self):
+        touching = [i for i, w in enumerate(self.out["wicks"]) if w["lo"] <= 0]
+        self.assertLessEqual(len(touching), 4)
+        self.assertTrue(touching, "the retest must be visible")
+        self.assertGreaterEqual(min(touching), self.n - 4)
+
+    def test_piercing_weeks_are_contiguous_and_late_in_the_window(self):
+        idx = [i for i, b in enumerate(self.b) if b["lo"] <= 0]
+        self.assertEqual(idx, list(range(idx[0], idx[-1] + 1)))
+        self.assertGreaterEqual(idx[0], self.n - 4)
+
+    def test_piercing_weeks_have_small_bodies_not_a_deep_break(self):
+        for b in self.b:
+            if b["lo"] <= 0:
+                self.assertGreater(b["lo"], -5)
+                self.assertLess(b["hi"] - b["lo"], 8)
+
+
+class TestSma20AndSma50(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = run_harness()
         cls.frame = cls.out["frame"]
-
-    def test_sma20_is_drawn_exactly_on_the_zero_line(self):
-        line = tags(self.frame, r'<line class="sma-guide sma-sma20"[^>]*>')
-        self.assertEqual(len(line), 1)
-        self.assertEqual(attr(line[0], "y1"), float(Y_ZERO))
-        self.assertEqual(attr(line[0], "y2"), float(Y_ZERO))
-        self.assertIn('vector-effect="non-scaling-stroke"', line[0])
+        cls.p = cls.out["sm50"]
 
     def test_sma20_spans_the_full_plot_width(self):
-        line = tags(self.frame, r'<line class="sma-guide sma-sma20"[^>]*>')[0]
-        self.assertEqual(attr(line, "x1"), 26.0)
-        self.assertEqual(attr(line, "x2"), 292.0)
+        line = self.out["sm20"]
+        self.assertIn('x1="30"', line)
+        self.assertIn('x2="290"', line)
+        self.assertIn('vector-effect="non-scaling-stroke"', line)
 
-    def test_sma50_is_a_real_curve_not_a_flat_guide(self):
-        paths = tags(self.frame, r'<path class="sma-sma50" d="[^"]*"')
+    def test_sma50_is_a_real_curve_with_many_points(self):
+        paths = re.findall(r'<path class="sma-sma50" d="[^"]*"', self.frame)
         self.assertEqual(len(paths), 1)
-        d = re.search(r'd="([^"]*)"', paths[0]).group(1)
-        self.assertGreater(d.count("L"), 1, "a flat 2-point line is not a curve")
-        ys = {seg.split(",")[1] for seg in d.replace("M", "").strip().split(" L")}
-        self.assertGreater(len(ys), 1, "SMA50 must vary across the frame")
+        self.assertGreaterEqual(len(self.p), 10)
 
-    def test_sma50_sits_below_the_sma20_line_and_inside_the_domain(self):
-        d = re.search(r'd="([^"]*)"',
-                      tags(self.frame, r'<path class="sma-sma50" d="[^"]*"')[0]).group(1)
-        for seg in d.replace("M", "").strip().split(" L"):
-            cy = float(seg.split(",")[1])
-            self.assertGreater(cy, float(Y_ZERO), "SMA50 is below SMA20 on these cases")
-            self.assertLessEqual(cy, 94.0, "must stay inside the plot area")
+    def test_sma50_stays_well_below_sma20_and_inside_the_domain(self):
+        for v in self.p:
+            self.assertLess(v, -10, "SMA50 must be far below the hurdle")
+            self.assertGreater(v, -25, "must stay inside the domain")
+            self.assertLess(v, 0)
 
-    def test_sma50_zone_band_is_present_and_distinct(self):
-        bands = tags(self.frame, r'<rect class="sma-band sma-sma50-zone"[^>]*>')
+    def test_sma50_is_a_long_slow_wave_with_low_total_range(self):
+        """'Longer, more ranged, less wavy' = low curvature over 24 weeks."""
+        self.assertLessEqual(max(self.p) - min(self.p), 6)
+
+    def test_sma50_has_at_most_two_direction_changes(self):
+        changes = 0
+        for i in range(2, len(self.p)):
+            a, b = self.p[i - 1] - self.p[i - 2], self.p[i] - self.p[i - 1]
+            if a * b < 0:
+                changes += 1
+        self.assertLessEqual(changes, 2)
+
+    def test_price_never_reaches_sma50_inside_the_window(self):
+        """§29.3.4: the SMA50 cross is a 10–20 week later event, not in-frame."""
+        gaps = [v - self.p[i] for i, v in enumerate(self.out["obs"][:len(self.p)])]
+        self.assertGreater(min(gaps), 8)
+
+    def test_sma50_zone_band_exists_and_sits_low(self):
+        bands = re.findall(r'<rect class="sma-band sma-sma50-zone"[^>]*>', self.frame)
         self.assertEqual(len(bands), 1)
 
-    def test_no_dollar_amounts_and_no_svg_text(self):
-        """§6.2 / I5 and §24.7 / G5 stay intact after adding the layers."""
-        self.assertNotIn("<text", self.frame)
-        self.assertNotIn("$", self.frame)
+    def test_finviz_colours_in_tokens(self):
+        tok = TOKENS.read_text(encoding="utf-8")
+        self.assertIn("--ath-sma20: #ffffff;", tok)
+        self.assertIn("--ath-sma50: #ff8f1f;", tok)
+        self.assertIn("--ath-trigger: #eab308;", tok)
+        css = SMA_CSS.read_text(encoding="utf-8")
+        self.assertIn(".sma-sma20 { stroke: var(--ath-sma20);", css)
+        self.assertIn(".sma-sma50 { fill: none; stroke: var(--ath-sma50);", css)
 
 
 class TestToggleMechanism(unittest.TestCase):
@@ -219,7 +308,6 @@ class TestToggleMechanism(unittest.TestCase):
         self.assertTrue(run_harness()["hasInitLayers"])
 
     def test_init_layers_is_dom_guarded_so_the_harness_still_runs(self):
-        """The Node/vm harness has no document; sma.js must not touch it."""
         src = SMA_JS.read_text(encoding="utf-8")
         self.assertIn('if (typeof document === "undefined") return null;', src)
 
@@ -229,23 +317,20 @@ class TestToggleMechanism(unittest.TestCase):
         self.assertNotIn("frame.setAttribute", src)
 
     def test_visibility_survives_re_render(self):
-        """The switch lives on <body>, so re-rendered ghost cards obey it."""
         frame = run_harness()["frame"]
-        self.assertIn('class="sma-bars"', frame)
-        self.assertIn('class="sma-guide sma-sma20"', frame)
-        self.assertIn('class="sma-sma50"', frame)
+        for cls in ('class="sma-bars"', 'class="sma-guide sma-sma20"', 'class="sma-sma50"'):
+            self.assertIn(cls, frame)
 
 
 class TestSparkInheritsTheLayers(unittest.TestCase):
     def test_spark_carries_bars_sma20_and_sma50(self):
-        """No per-card opt-out: identical axes across every frame (§6.4)."""
         spark = run_harness()["spark"]
-        self.assertEqual(len(wicks(spark)), 6)
-        self.assertEqual(len(tags(spark, r'class="[^"]*sma-sma20"')), 1)
-        self.assertEqual(len(tags(spark, r'<path class="sma-sma50"')), 1)
+        self.assertEqual(len(wicks(spark)), 7)
+        self.assertEqual(len(re.findall(r'class="[^"]*sma-sma20"', spark)), 1)
+        self.assertEqual(len(re.findall(r'<path class="sma-sma50"', spark)), 1)
 
 
-class TestHelperMarkup(unittest.TestCase):
+class TestHelperMarkupAndLegend(unittest.TestCase):
     def test_every_frame_screen_has_one_helper_with_three_switches(self):
         for d in FRAME_SCREENS:
             html = (DESIGN / d / "index.html").read_text(encoding="utf-8")
@@ -271,11 +356,17 @@ class TestHelperMarkup(unittest.TestCase):
             html = (DESIGN / d / "index.html").read_text(encoding="utf-8")
             self.assertNotIn('class="sma-layers"', html, d)
 
-    def test_legend_explains_what_a_wick_means(self):
+    def test_axis_legends_speak_percent_not_atr(self):
         for d in ("16-sma-current-week", "17-sma-comparison", "18-sma-library"):
             html = (DESIGN / d / "index.html").read_text(encoding="utf-8")
-            self.assertIn("a-bars", html, d)
-            self.assertIn("low touched it", html, d)
+            self.assertIn("+40%", html, d)
+            self.assertIn("SMA20 = 0%", html, d)
+            self.assertNotIn("×ATR", html, d)
+
+    def test_cockpit_colour_legend_names_white_and_orange(self):
+        html = (DESIGN / "15-sma-cockpit" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("SMA20 · white", html)
+        self.assertIn("SMA50 · orange", html)
 
     def test_all_six_canvases_still_stand_alone(self):
         for d in CANVAS_DIRS:
@@ -297,37 +388,58 @@ class TestMutationTraps(unittest.TestCase):
     def test_dropping_the_bars_loop_fails(self):
         out = run_mutated("if (obs.length) {\n      var barW",
                           "if (false) {\n      var barW")
-        self.assertNotIn('class="sma-bars"', out["frame"])
         self.assertEqual(len(wicks(out["frame"])), 0)
 
     def test_bars_covering_the_future_fails(self):
-        """`bi < obs.length` -> `bi < obs.length + fut.length` leaks the future."""
         out = run_mutated("for (var bi = 0; bi < obs.length; bi++) {",
                           "for (var bi = 0; bi < obs.length + fut.length; bi++) {")
-        self.assertNotEqual(len(wicks(out["frame"])), out["obs"])
+        self.assertNotEqual(len(wicks(out["synthetic"])), 7)
 
     def test_moving_sma20_off_zero_fails(self):
         out = run_mutated('y1="\' + y(0).toFixed(1)', 'y1="\' + y(-1).toFixed(1)')
-        line = tags(out["frame"], r'<line class="sma-guide sma-sma20"[^>]*>')[0]
-        self.assertNotEqual(attr(line, "y1"), float(Y_ZERO))
+        self.assertNotAlmostEqual(out["sm20pct"], 0.0, delta=0.05)
 
-    def test_flattening_sma50_into_a_guide_fails(self):
-        out = run_mutated(
-            "return -2.06 + 0.021 * i + 0.11 * Math.sin(i * 0.55 + seed * 0.21);",
-            "return -2.06;")
-        d = re.search(r'd="([^"]*)"',
-                      tags(out["frame"], r'<path class="sma-sma50" d="[^"]*"')[0]).group(1)
-        ys = {seg.split(",")[1] for seg in d.replace("M", "").strip().split(" L")}
-        self.assertEqual(len(ys), 1, "a constant SMA50 must be caught as flat")
+    def test_flattening_sma50_fails(self):
+        out = run_mutated("return -15.0 - 0.16 * i + 0.9 * Math.sin(i * 0.30 + seed * 0.004);",
+                          "return -15.0;")
+        self.assertLessEqual(max(out["sm50"]) - min(out["sm50"]), 0.01)
+
+    def test_pulling_sma50_up_next_to_price_fails(self):
+        """The 10–20 week later event must not become an in-frame cross."""
+        out = run_mutated("return -15.0 - 0.16 * i + 0.9 * Math.sin(i * 0.30 + seed * 0.004);",
+                          "return -2.0 - 0.16 * i + 0.9 * Math.sin(i * 0.30 + seed * 0.004);")
+        gaps = [v - out["sm50"][i] for i, v in enumerate(out["obs"][:len(out["sm50"])])]
+        self.assertLess(min(gaps), 8)
+
+    def test_shrinking_the_domain_back_to_atr_fails(self):
+        out = run_mutated("var DOMAIN = { min: -25, max: 40 };",
+                          "var DOMAIN = { min: -2.6, max: 3.2 };")
+        self.assertNotEqual(out["domain"], {"min": -25, "max": 40})
+
+    def test_forcing_all_bars_onto_the_line_fails(self):
+        """The old defect: bars straddling SMA20 as the normal case."""
+        src = SMA_JS.read_text(encoding="utf-8")
+        self.assertIn("var PATH = [7,", src)
+        mutated = re.sub(r"var PATH = \[[^\]]*\];",
+                         "var PATH = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];",
+                         src, count=1)
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                         encoding="utf-8") as f:
+            f.write(mutated)
+            tmp = Path(f.name)
+        try:
+            out = run_harness(tmp)
+            self.assertGreaterEqual(
+                len([b for b in out["bodies"] if b["lo"] <= 0]) / len(out["bodies"]), 0.8)
+        finally:
+            tmp.unlink()
 
     def test_renaming_the_toggle_class_fails(self):
-        """If JS and CSS disagree about the class name, every switch is dead."""
         src = SMA_JS.read_text(encoding="utf-8")
-        self.assertIn('"hide-" + layer', src)
         css = SMA_CSS.read_text(encoding="utf-8")
+        self.assertIn('"hide-" + layer', src)
         self.assertIn("body.hide-bars", css)
         mutated = src.replace('"hide-" + layer', '"hidden-" + layer', 1)
-        self.assertNotIn('"hidden-" + layer', src)
         self.assertIn('"hidden-" + layer', mutated)
         self.assertNotIn("body.hidden-bars", css)
 
@@ -336,15 +448,13 @@ class TestMutationTraps(unittest.TestCase):
         original = target.read_bytes()
         try:
             target.write_bytes(original.replace(b"S.initLayers();", b"", 1))
-            html = target.read_text(encoding="utf-8")
-            self.assertNotIn("S.initLayers(", html)
+            self.assertNotIn("S.initLayers(", target.read_text(encoding="utf-8"))
         finally:
             target.write_bytes(original)
         self.assertEqual(target.read_bytes(), original)
         self.assertIn("S.initLayers(", target.read_text(encoding="utf-8"))
 
     def test_generator_check_catches_a_stale_layer_snapshot(self):
-        """End-to-end on-disk mutation: --check must fail, restore byte-identical."""
         target = DESIGN / "16-sma-current-week" / "index.html"
         original = target.read_bytes()
         try:

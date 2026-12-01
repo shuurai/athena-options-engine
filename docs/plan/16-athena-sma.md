@@ -1798,6 +1798,13 @@ All three are **ON by default**. The toggle helper is **one control per screen, 
 across every frame on that screen** — partial toggling (live card off, ghosts on) would
 break the §6.4 comparison the canvas exists for.
 
+> **Amended by §29 (`C-20261201-1`, 2026-12-01).** The geometry above is superseded: the
+> normaliser becomes **percentage** `(value − SMA20) / SMA20 × 100` on a much wider fixed
+> domain `−25% … +40%` and a taller `viewBox="0 0 300 150"`; SMA20 is **white** and SMA50 is
+> **orange** (Finviz). The *toggle mechanism, the three class groups and observed-only bars
+> are unchanged* — only the units, the domain, the fixture geometry and two colours move.
+> R2's ruling text above is kept verbatim as the record of that batch.
+
 ### 28.4 Honesty and anti-look-ahead
 
 - Bars are drawn **only for observed weeks**. The future stays a dashed ghost **line** —
@@ -1859,6 +1866,134 @@ Measured at the end of `C-20261130-5` (full detail in `logs/2026-11-30.md`):
 | `node scripts/check-changelog.mjs` | 153/153 (index ↔ log closed both ways) |
 | `git diff --check` | clean |
 | Production code / routes / Iris nodes / SSE / migrations / tables / IBKR / token edits / engine restart | 0 / 0 / 0 / 0 / 0 / 0 / 0 / 0 |
+
+`.cursor/` and `docs/partnerships/` remain excluded. §24 stays `CONSOLIDATED, NOT APPROVED`;
+this batch is a design-fixture refinement and does **not** authorise S1 implementation.
+
+---
+
+## 29. Percentage normalisation, wider domain, Finviz MA colours (2026-12-01, `C-20261201-1`)
+
+### 29.1 Operator request
+
+> "In your examples, you don't have to make the bars completely touching the sma 20. When
+> sma 20 is a hurdle, it means the week bars are a even bigger hurdle above the sma 20 line
+> not touching the line only near the 2-3 weeks of the drop of the price bar usually then
+> cut through on the top bit of the sma20 hurdle. The sma50, is a longer more ranged wave,
+> less wavy than sma 20 and only gets crossed by price 10-20 weeks later after crossing
+> sma 20. For sma 20 line, please use white. For sma50, please use orange we want to follow
+> finviz coloring. And hence the max and min zone of the graph should be much wider to be
+> reflected in the diagram. This is important because we should use a percentage so that
+> when we compare different stocks the diagram are more normalized? If you get what I mean."
+
+### 29.2 What was wrong with `C-20261130-5`
+
+Three separate errors, one of them conceptual:
+
+1. **Bars were drawn straddling SMA20 as the normal case.** With the old ATR domain
+   (`−2.6 … +3.2`) the fixture hill topped out at ~+2.7 ATR and the retest dipped to
+   −0.7 ATR, so every frame looked like price hovering *on* the line. That is the opposite
+   of the strategy: SMA20 is a **hurdle underneath**, the bar stack is a **bigger hurdle
+   above it**, and only the 2–3 week retest drops far enough to cut through the *top* of
+   the line.
+2. **The vertical domain was too tight to express the geometry.** A 5.8-ATR span could not
+   separate "bars 30% above the line" from "SMA50 ~17% below it", so the two hurdles
+   collapsed into one band and SMA50 read as decoration rather than a distant, later event.
+3. **The normaliser made cross-symbol reading hard.** ATR units are volatility-honest but
+   not legible: nobody reads "＋2.4 ×ATR" as "the price is about 28% above its 20-week
+   average". §24 already permits "ATR / percentage-relative vectors", so percentage is
+   inside the existing contract — it just needed pinning.
+
+### 29.3 Ruling R3
+
+1. **Percentage normaliser.** Every case frame plots `(value − SMA20) / SMA20 × 100`.
+   `0` = the SMA20 hurdle. SMA20 becomes a straight white line at `y = 0` **by
+   construction**; the shape of price is what varies, not the axis.
+2. **Much wider fixed domain: `−25% … +40%`**, identical on every frame (live, all ghost
+   cards, panel overlays, cockpit sparks). §6.4 identical axes still holds — it is now a
+   wider identical window, not a tighter one. The frame viewBox grows `300 × 110` →
+   `300 × 150` so the extra range is actually rendered rather than squeezed.
+3. **Hurdle geometry is part of the fixture contract.** The bar stack sits **above** SMA20
+   for the bulk of the window (peak ≈ +30%); **only 2–3 weeks** of the retest descend and
+   cut through the **top** of the line (body low between `−3%` and `0`); price never
+   collapses deep below in-frame.
+4. **SMA50 is a long, slow, low-curvature wave**, drifting roughly `−15% → −19%` across the
+   24 weeks, amplitude ≤ ~1%. **Price does not approach it inside the window.** The SMA50
+   cross is a **10–20 week later** event and is deliberately *outside* the frame — that is
+   what makes the two lines mean different things rather than being two similar averages.
+5. **Finviz MA colours.** SMA20 = **white** `#ffffff`; SMA50 = **orange** `#ff8f1f`. The T0
+   trigger anchor moves to **yellow** `#eab308` so a thin orange MA and an orange trigger
+   line are never confused. Price bars keep the CN convention 涨红 / 跌绿 (U6) — unchanged.
+
+### 29.4 Honesty
+
+- **Percentage normalises by price level, not volatility.** A +30% band is a different
+  volatility regime for a utility than for a small cap. The price-space 2y weekly chart on
+  screen 16 stays the **volatility-honest** view (real dollars, real bars, ADJ basis); the
+  case frame is a *shape* comparator, and the legend must not imply calibrated probability.
+- **"Less wavy than SMA20" is expressed as wavelength, not as a second wiggly line.** SMA20
+  is the zero reference, so its own wiggle is removed by construction. SMA50 therefore
+  carries the "long and smooth" property: one slow drift across 24 weeks, low curvature, no
+  short-period oscillation.
+- Still **zero SVG `<text>`**, still **no dollar amounts** on the comparison axes (§6.2 /
+  I5 — a percentage is not a currency amount), still **observed-only bars** with the future
+  as a dashed ghost (I2).
+- **Open consistency item, explicitly not silently "fixed".** The round-1 fixture mock for
+  time-to-SMA50 still reads `6w / 4–9w` on screen C and `6w (4–9w)`-style values on the
+  cockpit card rails, while R3 now describes the SMA50 cross as a **10–20 week later**
+  event. Those duration mocks came from §24 and are trade-economics fixtures, not diagram
+  geometry; changing them is a separate ruling and is **not done in this batch**. They are
+  flagged here so a reviewer does not mistake them for a calibrated forecast.
+
+### 29.5 Explicitly NOT done
+
+- No change to `weekly()` (screen 16's price-space hero) beyond inheriting the new MA
+  colours. It keeps real price, real weekly bars and the WTD preview bar.
+- No change to the engine's ATR-based risk maths (§7.1). ATR stays the sizing/stop unit;
+  percentage is a **display** normaliser only, and that separation is intentional.
+- No new data, no new table, no production code, no routes, no Iris/SSE change, no engine
+  restart, no token removal (only the two SMA MA colours and the trigger colour are edited).
+- No per-card domain override: a tighter window on one card would break §6.4 and is
+  explicitly forbidden.
+
+### 29.6 Delivery mechanics
+
+`DOMAIN = { min: -25, max: 40 }`, `GEO = { w: 300, h: 150, padL: 30, padR: 10, padT: 14,
+padB: 22 }`. Fixtures are re-expressed in percent (`PATH` = one canonical 24-week shape with
+hill → 2-week pierce → second rally → roll-over), and `LIB` futures decay toward the SMA20
+hurdle without reaching SMA50. `frame()` keeps emitting the same three class groups
+(`sma-bars`, `sma-sma20`, `sma-sma50`), so the §28 toggle mechanism and `initLayers()` are
+untouched. `test_sma_frame_layers.py` is rewritten around percent assertions plus new
+geometry guards (bar stack above the line, exactly 2–3 piercing weeks, SMA50 never reached)
+and carries mutation traps for each.
+
+### 29.7 Rollback
+
+`git revert <sha>` restores the ATR domain, the 110-unit viewBox, the cyan/violet MA colours
+and the old fixtures. **No migration, no code, no data, no runtime state.** S1+ baseline
+remains `s0/zero-strategy-baseline` (`5b1546a`).
+
+### 29.8 Verification
+
+Measured at the end of `C-20261201-1` (full detail in `logs/2026-12-01.md`):
+
+| Check | Result |
+| --- | --- |
+| `inline_assets.py` regeneration | `6/6 inlined · digest 75cc95a23a1ab225 → 90a7202c0505862d` |
+| `inline_assets.py --check` | `6/6 OK · VERIFIED: 6 canvases` |
+| `node --check design/shared/sma.js` + all 18 inline `<script>` blocks | OK / `INLINE_JS_OK` |
+| Node/vm harness, canonical live case | `viewBox 0 0 300 150`, `DOMAIN −25 … +40`; SMA20 `y1=y2=84.2` = **0%**, `x 30→290`; 17 observed weeks → 17 wicks + 17 bodies; **15 bodies above the line / exactly 2 pierce (lows −1.2, −2.4) / 0 deep**; peak `+30.0%` |
+| Node/vm harness, SMA50 | 17-point curve `−14.9 … −17.0%`, total range **2.11 points**, **1 direction change**, min price-to-SMA50 gap **14.28 points** — a long slow wave, never reached in-window |
+| `test_sma_frame_layers.py` (rewritten) | **52/52 OK** — 6 percent contract + 7 bars + 7 hurdle geometry + 8 SMA20/SMA50 + 5 toggle + 1 spark + 8 helper/legend + 10 mutation traps |
+| `test_sma_week_ruler.py` (updated for the taller viewBox) | 19/19 OK — `y1=14 / y2=128`, `x 30.0→290.0` |
+| `test_sma_standalone.py` | 13/13 OK |
+| Full suite (`.venv/bin/python -m unittest discover -s apps/orchestrator/tests -p "test_*.py"`) | **1126/1126 OK (skipped=1)** — 1107 + 19 new guards |
+| Isolated single-file roots over `file://`, headless Chrome | 6/6 PNG; A/B/C/D show the hurdle geometry, white SMA20, orange SMA50 and the percent legend; E/F fully styled with zero regression |
+| Interactive check (screen D overlay, injected click) | Both frames show bars above the white line, orange SMA50 low, `+40% / SMA20 = 0% / −25%`, and three toggle chips with white/orange swatches |
+| Stale-copy sweep | `×ATR` / `ATR-relative` = 0 in all four frame screens; ATR retained **only** in risk maths (`−2.1 × ATR`, ATR-based stop) as intended |
+| `node scripts/check-changelog.mjs` | 154/154 |
+| `git diff --check` | clean |
+| Production code / routes / Iris nodes / SSE / migrations / tables / IBKR / engine restart | 0 / 0 / 0 / 0 / 0 / 0 / 0 |
 
 `.cursor/` and `docs/partnerships/` remain excluded. §24 stays `CONSOLIDATED, NOT APPROVED`;
 this batch is a design-fixture refinement and does **not** authorise S1 implementation.
