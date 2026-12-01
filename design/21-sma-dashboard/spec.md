@@ -1,0 +1,36 @@
+# 21 · SMA Dashboard (Iris repurpose) — spec
+
+Round-1 ideation for the new **SMA Dashboard** that repurposes the engine's `Iris` page
+(`C-20261201-4`, booklet 16 §32). The engine cockpit is intentionally untouched.
+
+## Purpose
+One operational monitoring board for the SMA20/SMA50 crossover strategy. Every stock toggled
+into monitoring gets **one row**; no grouping into state layers, no 3-column case grid.
+
+## Layout
+- **Top bar** — brand, `Iris → SMA monitoring board` crumb, a `8 monitored · SMA strategy` pill.
+- **Fixture bar** — the standard `IDEATION FIXTURE — not live account data` honesty banner.
+- **Rows** — one per monitored symbol, a `2fr / 1fr` grid:
+  - **Left 2/3** — symbol header (sym, name, state chip, last close + % change) and a
+    **52-week rolling window**: weekly bars (CN 涨红/跌绿) plus four moving averages.
+  - **Right 1/3** — **most-similar library case**: case id, symbol, date, similarity score,
+    outcome chip, path tag, duration/environment, and a mini ghost sparkline.
+- **Legend block `COLOR & LINE SEMANTICS`** at the bottom, English only, no explanatory
+  paragraph. Every chip is a `<button>` with `aria-pressed`; clicking toggles that layer
+  (week bars / SMA10 / SMA20 / SMA50 / SMA200) **across all rows** at once.
+
+## Moving averages (Finviz colours, R5)
+- SMA10 **blue** `#4da3ff` · SMA20 **purple** `#c084fc` · SMA50 **orange** `#ff8f1f` ·
+  SMA200 **yellow** `#facc15`.
+- Computed as real trailing means with a **208-week warm-up**, so SMA200 is honest over the
+  52-week window. The weekly price cuts through SMA10/SMA20 on pullbacks and through
+  SMA50/SMA200 on the deep correction.
+
+## Data
+Deterministic synthetic series per symbol (260 weeks = 208 warm-up + 52 recent), so the
+windows are visually distinct but reproducible. 8 monitored symbols and 8 library cases,
+clearly labelled as ideation fixtures — not live account data.
+
+## Deliberately absent
+No engine route/`Iris` code, no live data, no SMA10/SMA200 back-port into canvases 15–20, no
+state-layer grouping, no Chinese in the legend, no long explanatory paragraph.

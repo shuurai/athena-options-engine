@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Athena · SMA Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0e13; --panel: #10141c; --panel-2: #121826;
+    --border: #1e2632; --border-strong: #2a3444;
+    --text: #e6edf3; --text-2: #b8c2cf; --text-3: #8b98a9; --text-4: #5b6878;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    /* SMA line palette — Finviz (R5): SMA10 blue · SMA20 purple · SMA50 orange · SMA200 yellow */
+    --sma10: #4da3ff; --sma20: #c084fc; --sma50: #ff8f1f; --sma200: #facc15;
+    --price-up: #f04a5a; --price-down: #2ecc8f;
+    --ghost: #8b98a9; --accent: #4da3ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+  body { padding: 20px 22px 40px; }
+
+  .topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .brand { font: 700 15px var(--mono); letter-spacing: .02em; }
+  .brand small { display: block; font: 10px var(--mono); color: var(--text-4); letter-spacing: .08em; text-transform: uppercase; }
+  .topbar .crumb { font: 10.5px var(--mono); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
+  .topbar .spacer { flex: 1; }
+  .monitor-pill { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase;
+    padding: 4px 10px; border: 1px solid var(--border-strong); color: var(--text-3);
+    background: var(--panel); clip-path: polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px); }
+  .monitor-pill b { color: var(--text-2); }
+
+  .fixture-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 12px; margin-bottom: 16px;
+    background: #241a08; border: 1px solid #6b4a12; color: #fcd34d;
+    font: 10.5px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase;
+    clip-path: polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px); }
+  .fixture-bar .dot { width: 7px; height: 7px; background: #f7931a; flex-shrink: 0; }
+
+  /* ---- the board: one row per monitored stock ---- */
+  .sma-board { display: flex; flex-direction: column; gap: 12px; }
+
+  .sma-row { display: grid; grid-template-columns: 2fr 1fr; gap: 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+  .sma-row .win { min-width: 0; }
+  .sma-row .match { min-width: 0; border-left: 1px dashed var(--border-strong); padding-left: 12px; }
+
+  .row-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .row-sym { font: 700 16px var(--mono); letter-spacing: .02em; }
+  .row-name { font: 11px var(--mono); color: var(--text-4); }
+  .row-state { font: 9.5px var(--mono); font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    padding: 2px 8px; border: 1px solid var(--border-strong); background: var(--panel-2);
+    clip-path: polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px); }
+  .row-state.trig { color: #fbbf24; border-color: #6b4a12; background: #241a08; }
+  .row-state.setup { color: #67e8f9; border-color: #155e75; background: #062a33; }
+  .row-state.intrade { color: #c4b5fd; border-color: #4c3a8a; background: #1c1433; }
+  .row-state.watch { color: #93c5fd; border-color: #2f4a7a; background: #101c33; }
+  .row-price { margin-left: auto; text-align: right; font: 12px var(--mono); color: var(--text-2); }
+  .row-price .chg { font: 11px var(--mono); }
+  .chg.up { color: var(--price-up); } .chg.down { color: var(--price-down); }
+
+  .chart { width: 100%; }
+  .chart svg { display: block; width: 100%; height: auto; }
+
+  /* ---- layer visibility: one class on the board toggles all rows ---- */
+  .sma-board.hide-bars   .l-bars   { display: none; }
+  .sma-board.hide-sma10  .l-sma10  { display: none; }
+  .sma-board.hide-sma20  .l-sma20  { display: none; }
+  .sma-board.hide-sma50  .l-sma50  { display: none; }
+  .sma-board.hide-sma200 .l-sma200 { display: none; }
+
+  .l-bars { fill: var(--price-up); }
+  .l-bars.down { fill: var(--price-down); }
+  .l-sma10  { fill: none; stroke: var(--sma10);  stroke-width: 1.4; }
+  .l-sma20  { fill: none; stroke: var(--sma20);  stroke-width: 1.6; }
+  .l-sma50  { fill: none; stroke: var(--sma50);  stroke-width: 1.6; }
+  .l-sma200 { fill: none; stroke: var(--sma200); stroke-width: 1.2; opacity: .9; }
+  .grid-line { stroke: #1a212b; stroke-width: 1; }
+
+  /* ---- most-similar library case (right 1/3) ---- */
+  .match-cap { font: 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-4); margin-bottom: 6px; }
+  .match-card { display: flex; flex-direction: column; gap: 6px; }
+  .match-id { font: 700 12px var(--mono); color: var(--text-2); }
+  .match-id .sym { color: var(--accent); }
+  .match-meta { font: 10px var(--mono); color: var(--text-4); }
+  .match-score { font: 700 15px var(--mono); color: #93c5fd; }
+  .match-score small { font: 9px var(--mono); color: var(--text-4); letter-spacing: .08em; text-transform: uppercase; }
+  .match-outcome { display: inline-flex; align-items: center; gap: 5px; width: fit-content;
+    font: 9.5px var(--mono); font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 2px 8px; border: 1px solid var(--border-strong); background: var(--panel-2); }
+  .match-outcome.SUCCESS { color: #4ade80; border-color: #14532d; background: #0a1f12; }
+  .match-outcome.EXTENDED { color: #fbbf24; border-color: #6b4a12; background: #241a08; }
+  .match-outcome.FAILED { color: #f87171; border-color: #7f1d1d; background: #260f0f; }
+  .match-path { font: 9.5px var(--mono); color: #c4b5fd; letter-spacing: .05em; text-transform: uppercase; }
+
+  /* ---- legend: COLOR & LINE SEMANTICS ---- */
+  .legend-block { margin-top: 20px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+  .legend-block h2 { margin: 0 0 10px; font: 700 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+  .legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .legend button { display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    font: 10.5px var(--mono); letter-spacing: .05em; text-transform: uppercase;
+    color: var(--text-3); background: transparent; border: 1px solid var(--border-strong);
+    padding: 5px 11px; clip-path: polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px); }
+  .legend button .sw { width: 14px; height: 3px; flex-shrink: 0; border-radius: 1px; }
+  .legend button[aria-pressed="true"] { color: var(--text); }
+  .legend button[aria-pressed="false"] { opacity: .4; }
+  .legend button[aria-pressed="false"] .sw { opacity: .35; }
+  .legend button .bars-sw { display: inline-flex; gap: 2px; }
+  .legend button .bars-sw i { width: 6px; height: 10px; }
+  .legend button .bars-sw i.up { background: var(--price-up); }
+  .legend button .bars-sw i.down { background: var(--price-down); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">Athena · SMA<small>SMA Dashboard</small></div>
+  <div class="crumb">Iris → SMA monitoring board</div>
+  <div class="spacer"></div>
+  <div class="monitor-pill"><b>8</b> monitored · SMA strategy</div>
+</div>
+
+<div class="fixture-bar">
+  <span class="dot"></span> IDEATION FIXTURE — synthetic 52-week windows, not live account data
+  <span style="color:#b58b3a;margin-left:auto;text-transform:none;letter-spacing:0">52w rolling window · 4 moving averages · most-similar library case</span>
+</div>
+
+<div class="sma-board" id="board"><!-- rows injected --></div>
+
+<div class="legend-block">
+  <h2>Color &amp; line semantics</h2>
+  <div class="legend" id="legend">
+    <button type="button" data-layer="bars" aria-pressed="true">
+      <span class="bars-sw"><i class="up"></i><i class="down"></i></span> week bars</button>
+    <button type="button" data-layer="sma10" aria-pressed="true"><span class="sw" style="background:var(--sma10)"></span> SMA10</button>
+    <button type="button" data-layer="sma20" aria-pressed="true"><span class="sw" style="background:var(--sma20)"></span> SMA20</button>
+    <button type="button" data-layer="sma50" aria-pressed="true"><span class="sw" style="background:var(--sma50)"></span> SMA50</button>
+    <button type="button" data-layer="sma200" aria-pressed="true"><span class="sw" style="background:var(--sma200)"></span> SMA200</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---- monitored universe (ideation fixture) ---- */
+  var MONITORED = [
+    { sym: "NVDA", name: "NVIDIA",       state: "trig",    stateLabel: "TRIGGERED", seed: 0.0 },
+    { sym: "CRWD", name: "CrowdStrike",  state: "setup",   stateLabel: "SETUP",     seed: 1.7 },
+    { sym: "SMCI", name: "Super Micro",  state: "intrade", stateLabel: "IN_TRADE",  seed: 2.9 },
+    { sym: "MU",   name: "Micron",       state: "setup",   stateLabel: "SETUP",     seed: 4.1 },
+    { sym: "PLTR", name: "Palantir",     state: "watch",   stateLabel: "WATCH",     seed: 5.3 },
+    { sym: "APP",  name: "AppLovin",     state: "trig",    stateLabel: "TRIGGERED", seed: 6.5 },
+    { sym: "MSTR", name: "Strategy",     state: "watch",   stateLabel: "WATCH",     seed: 7.7 },
+    { sym: "UNP",  name: "Union Pacific",state: "setup",   stateLabel: "SETUP",     seed: 8.9 }
+  ];
+
+  /* ---- most-similar library cases (deterministic mapping) ---- */
+  var LIB = [
+    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS",  dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX" },
+    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.87, outcome: "SUCCESS",  dur: "MID",  path: "GRIND_THEN_DROP", env: "HIGH_VIX" },
+    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.83, outcome: "EXTENDED", dur: "LONG", path: "SLOW_GRIND",      env: "SECTOR_ROTATION" },
+    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.80, outcome: "SUCCESS",  dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX" },
+    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS",  dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX" },
+    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.72, outcome: "EXTENDED", dur: "LONG", path: "SLOW_GRIND",      env: "MARKET_CRASH" },
+    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.69, outcome: "SUCCESS",  dur: "SHORT",path: "CLEAN_DROP",      env: "LOW_VIX" },
+    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS",  dur: "MID",  path: "RE_TEST_DROP",   env: "LOW_VIX" }
+  ];
+
+  /* ---- deterministic 260-week price series (208 warm-up + 52 recent) ----
+     Hurdle staircase + deep correction, so the weekly price cuts through
+     SMA10/SMA20 on pullbacks and through SMA50/SMA200 on the deep leg. */
+  function series(seed) {
+    var TOTAL = 260;
+    var legs = [
+      [3, 5], [0, 2], [9, 5], [2, 3], [18, 7], [8, 4], [28, 7], [13, 4],
+      [34, 3], [20, 2], [-12, 4], [-4, 2], [16, 2], [12, 2], [8, 3], [-2, 3],
+      [14, 6], [6, 4], [24, 8], [10, 5], [-10, 5], [4, 3], [18, 5], [9, 3]
+    ];
+    var base = 80 + seed * 12;          // distinct starting level per symbol
+    var all = [];
+    var p = base - 12;                   // warm-up drift toward base
+    // 208-week warm-up: gentle climb so the MAs are well-formed
+    for (var i = 0; i < 208; i++) {
+      p += (base - p) * 0.06 + Math.sin(i * 0.35 + seed) * 0.9;
+      all.push(p);
+    }
+    // recent 52 weeks: hurdle staircase in % vs the warm-up close
+    var px = 0, raw = [];
+    legs.forEach(function (lg) {
+      var t = lg[0], n = lg[1];
+      for (var k = 0; k < n; k++) {
+        px += (t - px) / (n - k);
+        raw.push(px + Math.sin(raw.length * 0.9 + seed) * 0.5);
+      }
+    });
+    var z = raw[0];
+    raw = raw.slice(0, 52).map(function (v) { return v - z; });   // % vs week-0
+    var ref = all[all.length - 1];
+    var recent = raw.map(function (pct) { return ref * (1 + pct / 100); });
+    all = all.concat(recent);
+
+    function ma(arr, w) {
+      return arr.map(function (_, i) {
+        if (i < w - 1) return null;
+        var s = 0; for (var j = i - w + 1; j <= i; j++) s += arr[j];
+        return s / w;
+      });
+    }
+    var start = 208;
+    return {
+      closes: all.slice(start),
+      sma10: ma(all, 10).slice(start),
+      sma20: ma(all, 20).slice(start),
+      sma50: ma(all, 50).slice(start),
+      sma200: ma(all, 200).slice(start),
+      last: recent[recent.length - 1],
+      prev: recent[recent.length - 2]
+    };
+  }
+
+  /* ---- 52-week rolling window chart ---- */
+  function chartSVG(s) {
+    var W = 620, H = 190, L = 42, R = 12, T = 12, B = 20;
+    var closes = s.closes, a10 = s.sma10, a20 = s.sma20, a50 = s.sma50, a200 = s.sma200;
+    var lo = Math.min.apply(null, closes.concat(a200.filter(Boolean), a50.filter(Boolean))) - 2;
+    var hi = Math.max.apply(null, closes.concat(a20.filter(Boolean), a10.filter(Boolean))) + 2;
+    var px = function (i) { return L + (i / (closes.length - 1)) * (W - L - R); };
+    var py = function (v) { return T + ((hi - v) / (hi - lo)) * (H - T - B); };
+    var ln = function (arr) {
+      var pts = [];
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] == null) continue;
+        pts.push((pts.length ? "L" : "M") + px(i).toFixed(1) + "," + py(arr[i]).toFixed(1));
+      }
+      return pts.join(" ");
+    };
+    var s2 = '<svg viewBox="0 0 ' + W + " " + H + '" class="sma-svg" role="img" aria-label="52-week rolling window">';
+    [hi, (hi + lo) / 2, lo].forEach(function (v) {
+      s2 += '<line class="grid-line" x1="' + L + '" y1="' + py(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + py(v).toFixed(1) + '"/>';
+    });
+    // weekly bars (price up red / price down green)
+    var bw = (W - L - R) / closes.length * 0.6;
+    closes.forEach(function (v, i) {
+      var prev = i ? closes[i - 1] : v;
+      var cls = v >= prev ? "l-bars" : "l-bars down";
+      var y0 = py(Math.max(v, prev)), y1 = py(Math.min(v, prev));
+      s2 += '<rect class="' + cls + '" x="' + (px(i) - bw / 2).toFixed(1) + '" y="' + y0.toFixed(1) +
+        '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, y1 - y0).toFixed(1) + '" opacity=".85"/>';
+    });
+    // four moving averages, painted after bars so a cross bisects the bar
+    s2 += '<path class="l-sma200" d="' + ln(a200) + '"/>';
+    s2 += '<path class="l-sma50" d="' + ln(a50) + '"/>';
+    s2 += '<path class="l-sma20" d="' + ln(a20) + '"/>';
+    s2 += '<path class="l-sma10" d="' + ln(a10) + '"/>';
+    s2 += "</svg>";
+    return s2;
+  }
+
+  /* ---- mini ghost sparkline for the most-similar case ---- */
+  function miniSVG(seed) {
+    var W = 180, H = 72, L = 8, R = 6, T = 8, B = 8;
+    var obs = []; var v = 6;
+    for (var i = 0; i < 18; i++) { v += Math.sin(i * 0.7 + seed) * 3 + 0.6; obs.push(v); }
+    var fut = []; for (var j = 1; j <= 4; j++) fut.push(obs[obs.length - 1] - j * 2.1 + Math.sin(j + seed) * 1.4);
+    var lo = Math.min.apply(null, obs.concat(fut)) - 2, hi = Math.max.apply(null, obs) + 2;
+    var px = function (i) { return L + (i / (obs.length - 1)) * (W - L - R); };
+    var py = function (x) { return T + ((hi - x) / (hi - lo)) * (H - T - B); };
+    var path = function (arr, off) {
+      return arr.map(function (x, i) { return (i ? "L" : "M") + px(i + off).toFixed(1) + "," + py(x).toFixed(1); }).join(" ");
+    };
+    var s2 = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="library case shape">';
+    s2 += '<line class="grid-line" x1="' + L + '" y1="' + py(hi) + '" x2="' + (W - R) + '" y2="' + py(hi) + '"/>';
+    s2 += '<path d="' + path(obs, 0) + '" fill="none" stroke="#6b96f2" stroke-width="1.6"/>';
+    var bridge = [obs[obs.length - 1]].concat(fut);
+    s2 += '<path d="' + path(bridge, obs.length - 1) + '" fill="none" stroke="#8b98a9" stroke-width="1.3" stroke-dasharray="3 3" opacity=".5"/>';
+    s2 += "</svg>";
+    return s2;
+  }
+
+  /* ---- render one row ---- */
+  function row(stock, idx) {
+    var s = series(stock.seed);
+    var lib = LIB[idx % LIB.length];
+    var chg = s.last - s.prev;
+    var chgPct = s.prev ? (chg / s.prev * 100) : 0;
+    return '<div class="sma-row">' +
+      '<div class="win">' +
+        '<div class="row-head">' +
+          '<span class="row-sym">' + stock.sym + '</span>' +
+          '<span class="row-name">' + stock.name + '</span>' +
+          '<span class="row-state ' + stock.state + '">' + stock.stateLabel + '</span>' +
+          '<span class="row-price">' + s.last.toFixed(2) +
+            ' <span class="chg ' + (chg >= 0 ? "up" : "down") + '">' +
+            (chg >= 0 ? "+" : "") + chg.toFixed(2) + " (" + (chgPct >= 0 ? "+" : "") + chgPct.toFixed(1) + "%)</span></span>" +
+        '</div>' +
+        '<div class="chart">' + chartSVG(s) + '</div>' +
+      '</div>' +
+      '<div class="match">' +
+        '<div class="match-cap">most similar · library</div>' +
+        '<div class="match-card">' +
+          '<div class="match-id"><span class="sym">' + lib.id + '</span> · ' + lib.sym + ' · ' + lib.date + '</div>' +
+          '<div class="match-score">' + lib.score.toFixed(2) + ' <small>similarity</small></div>' +
+          '<span class="match-outcome ' + lib.outcome + '">' + lib.outcome + '</span>' +
+          '<span class="match-path">' + lib.path + '</span>' +
+          '<div class="match-meta">' + lib.dur + ' · ' + lib.env + '</div>' +
+          miniSVG(idx * 1.3) +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  var board = document.getElementById("board");
+  board.innerHTML = MONITORED.map(row).join("");
+
+  /* ---- legend toggle: one class on the board governs every row ---- */
+  var btns = document.querySelectorAll("#legend button[data-layer]");
+  function paint() {
+    btns.forEach(function (b) {
+      var on = !board.classList.contains("hide-" + b.getAttribute("data-layer"));
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  btns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      board.classList.toggle("hide-" + b.getAttribute("data-layer"));
+      paint();
+    });
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

@@ -2257,3 +2257,89 @@ both MAs curved, `w-band` removed. **Screen C liveFrame (DOM):** 52 bars, both M
 > and the price **cuts through both**. §30's price-space `close − 11 / − 20` widening is also
 > superseded by real trailing means. §30.7 remains a truthful record of what was measured at
 > the time; §31.7 holds the corrected measurements.
+
+---
+
+## 32. SMA Dashboard — the Iris page becomes the monitoring board (2026-12-01, `C-20261201-4`)
+
+### 32.1 Operator request
+
+> "I know the ideation you did is called Cockpit. But i don't want to touch Cockpit today in
+> Athena engine — the cockpit in ATHENA is good for its purpose. The page `Iris`, however, i
+> want to use as the new `SMA Dashboard` which is what you have ideated for SMA cockpit.
+> 1. This page should list all stocks toggled to be included for monitoring for SMA strategy.
+> 2. I see how you have separated triggered, setup, and different states in different layers…
+> 3. Instead i want one row per stock. In each row, show the last 52 weeks, rolling window in a
+>    2/3 column span. The 1/3 column on the right, leave it for the most similar found case from
+>    library. 4. Its good to have a legends block at the bottom `COLOR & LINE SEMANTICS`, but
+>    please remove [the long paragraph]… And please don't use chinese suddenly in the legends.
+>    Lets add more colors in legends blue for SMA 10. Each legend should be clickable, and when
+>    clicked it will toggle (show/hide) the corresponding line in all of the rows.
+> 5. Additionally, follow finviz colors. Purple is SMA20, Orange is SMA50, Yellow is SMA200."
+
+### 32.2 Intent
+
+The operator wants a **new dashboard screen** (the engine's `Iris` route becomes the SMA
+Dashboard) that shows, **one row per monitored stock**, a 52-week rolling window with the
+moving-average lines overlaid, plus a **most-similar library case** in the right third. This
+is the operational monitoring board — not the cockpit (left untouched), not the comparison
+workspace. It is ideation first: a round-1 mock, review-before-implementation, exactly like
+§24/§25.
+
+### 32.3 Ruling R5
+
+1. **One row per stock.** Each row = one monitored symbol, in a `2fr / 1fr` grid: the left
+   two-thirds is the **52-week rolling window** (weekly bars + MA lines), the right third is
+   the **most-similar library case** (case id, symbol, date, similarity score, outcome, path,
+   and a mini ghost sparkline).
+2. **Four moving averages** on every row's window: **SMA10, SMA20, SMA50, SMA200**, computed
+   as real trailing means with a 208-week warm-up so SMA200 is honest over the 52-week window.
+   The weekly price **cuts through** them on pullbacks and the deep correction.
+3. **Finviz colours** (supersede §29/§31's white-SMA20): **SMA10 blue, SMA20 purple, SMA50
+   orange, SMA200 yellow**. Weekly bars stay CN 涨红/跌绿.
+4. **Legend block `COLOR & LINE SEMANTICS`** at the bottom, in English only, no explanatory
+   paragraph. Every legend chip is a real `<button>` with `aria-pressed`; clicking it toggles
+   the corresponding line (bars / SMA10 / SMA20 / SMA50 / SMA200) **in all rows at once** via a
+   single class on the board container — same `body.hide-*`-style mechanism as §28, generalised
+   to five layers and scoped per-screen.
+5. **Unchanged / out of scope:** the engine cockpit, the comparison/library/trade-request
+   canvases, §24's approval state, ATR risk maths. No production code, no engine route change.
+
+### 32.4 Explicitly NOT done
+
+No engine route/`Iris` code change (mock only), no change to the cockpit or canvases 15–20,
+no SMA10/SMA200 back-port into the existing case-frame mocks, no production data, no
+framework or dependency.
+
+### 32.5 Delivery mechanics
+
+New self-contained canvas `design/21-sma-dashboard/index.html` + `spec.md` with its own inline
+CSS/JS (it is NOT fed by `inline_assets.py` — it is a fresh, self-contained board and does not
+reuse the case-frame `frame()` primitive). A deterministic 260-week synthetic series per symbol
+(208-week warm-up + 52-week recent), four trailing means, a `chartSVG()` for the rolling window,
+a `miniSVG()` for the library match, and a five-layer toggle wired to the board root.
+
+### 32.6 Rollback
+
+`git revert <sha>` removes the new canvas and doc section. No engine, data, or runtime change.
+
+### 32.7 Verification
+
+Measured at the end of `C-20261201-4`; detail in `logs/2026-12-01.md`.
+
+**Dashboard canvas (headless Chrome, DOM + live click):**
+
+| Measure | Value |
+| --- | --- |
+| rows injected | 8 (NVDA, CRWD, SMCI, MU, PLTR, APP, MSTR, UNP) |
+| weekly bars per row | 52 (8×52 = 416 rects) |
+| MA paths per row | SMA10 / SMA20 / SMA50 / SMA200 = 1 each (all 52-pt curves) |
+| most-similar card per row | 1 (id, score, outcome, path, mini ghost) |
+| legend toggles | bars / SMA10 / SMA20 / SMA50 / SMA200 — click hides that layer in **all 8 rows**, `aria-pressed` flips, restore works |
+| colours | SMA10 `#4da3ff` blue · SMA20 `#c084fc` purple · SMA50 `#ff8f1f` orange · SMA200 `#facc15` yellow |
+| NaN / undefined in SVG | 0 |
+| Chinese in the page | 0 (legend is English-only, long paragraph removed) |
+| JS errors | 0 |
+
+`.cursor/` and `docs/partnerships/` remain excluded; §24 stays `CONSOLIDATED, NOT APPROVED`;
+this batch is ideation only and does **not** authorise the engine `Iris` change or S1.
