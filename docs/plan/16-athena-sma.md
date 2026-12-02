@@ -2381,3 +2381,26 @@ Also superseded earlier in R5's own text: the right third no longer shows "path 
 ghost sparkline" (it is a full OHLC case slice with all four MAs); the case id is the badge and
 the symbol is the white title; similarity/outcome are positioned top-right/bottom-right. See
 `logs/2026-12-01.md` for per-round verification numbers.
+
+---
+
+## 33. Stock detail — click-into-stock (2026-12-02, `C-20261202-6`)
+
+The operator's next surface after the dashboard: **clicking a stock opens its case detail**.
+This is screen C (§24.4) re-ideated with an explicit three-part layout, reusing the
+first-mockup case-frame diagrams. New self-contained canvas `design/22-sma-detail/`.
+
+1. **Top diagram** — the live case (`frame()`, solid observed) beside the **forecast fan**
+   (`fan()`, 5/50/95 — never a single line), both reusing the round-1 `frame()`/`fan()`
+   primitives (52-week `% change from week 0`, SMA20 white + SMA50 orange, CN 涨红/跌绿 bars,
+   `T0` trigger, `RE_TEST` sub-phase band).
+2. **Info section** — a stat grid: time-to-SMA50 (median + IQR), expected holding period,
+   take-profit zone (SMA50), entry, MAE-derived stop, expected R, confidence, match confidence,
+   top-10 success rate, heat, **next earnings**, R-multiple, plus red flags.
+3. **Top-10 similar grid** — ten library cases, **most similar first**, each reusing the same
+   `frame()` diagram (observed solid + dashed ~35% ghost future + zipper at case-day N).
+
+Reuse note: canvas 22 is self-contained (like canvas 21) but its `frame()`/`fan()` geometry,
+domain and colours are copied verbatim from `design/shared/sma.js`, so the comparison shapes
+stay identical to the first mockup. Screens C (canvas 17) and this round-2 detail share the
+same visual primitive; canvas 22 is the operator-preferred three-part layout.
