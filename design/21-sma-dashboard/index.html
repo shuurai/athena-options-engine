@@ -377,18 +377,37 @@
   /* ---- right mini: a 12–20 week CASE slice (not the full 52 weeks) ----
      The case is the most recent `lib.weeks` weeks of the series. Its trigger
      frame is case-relative; the live stock's progress since ITS trigger maps
-     onto the case, and everything after that point is greyed out as "future". */
+     onto the case, and everything after that point is greyed out as "future".
+     The slice is then padded with greyed future-projection frames up to
+     RIGHT_FRAMES (= half of 52), so each frame renders at the SAME width as the
+     left column's 52 frames across the 2fr/1fr split. */
+  var RIGHT_FRAMES = 26;
+
   function miniSVG(lib, stock, m) {
     var full = series(lib.seed);
     var weeks = lib.weeks;
     var start = full.closes.length - weeks;
     function tail(arr) { return arr.slice(start); }
-    var s = {
-      closes: tail(full.closes), opens: tail(full.opens),
-      highs: tail(full.highs), lows: tail(full.lows),
-      sma10: tail(full.sma10), sma20: tail(full.sma20),
-      sma50: tail(full.sma50), sma200: tail(full.sma200)
-    };
+    var closes = tail(full.closes), opens = tail(full.opens);
+    var highs = tail(full.highs), lows = tail(full.lows);
+    var a10 = tail(full.sma10), a20 = tail(full.sma20);
+    var a50 = tail(full.sma50), a200 = tail(full.sma200);
+    // pad with greyed future projection so total frames reach RIGHT_FRAMES
+    var extra = RIGHT_FRAMES - closes.length;
+    for (var i = 0; i < extra; i++) {
+      var prev = closes[closes.length - 1];
+      var drift = Math.sin(lib.seed * 5 + i * 1.3) * 0.35;      // gentle deterministic wiggle
+      var close = prev + drift, open = prev;
+      var wick = 0.4 + Math.abs(Math.sin(lib.seed * 7 + i * 2.1)) * 1.8;
+      closes.push(close); opens.push(open);
+      highs.push(Math.max(open, close) + wick); lows.push(Math.min(open, close) - wick);
+      a10.push(a10[a10.length - 1] + drift * 0.5);
+      a20.push(a20[a20.length - 1] + drift * 0.5);
+      a50.push(a50[a50.length - 1] + drift * 0.5);
+      a200.push(a200[a200.length - 1] + drift * 0.5);
+    }
+    var s = { closes: closes, opens: opens, highs: highs, lows: lows,
+              sma10: a10, sma20: a20, sma50: a50, sma200: a200 };
     return windowChart(s, {
       W: 200, H: 80, L: 10, R: 6, T: 8, B: 8, grid: false, cutoff: m.cutoff
     });

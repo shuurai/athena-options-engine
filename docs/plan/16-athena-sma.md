@@ -2358,6 +2358,10 @@ above is kept verbatim; this section records the net result of those rounds (lat
    line, so `[startIdx, today]` holds exactly `cutoff + 1` frames — the **same count** as the
    right's coloured frames. The `trigger` week (pink) remains marked for triggered/in-trade
    rows; `future (not happened)` stays greyed on the right.
+3. **Right column renders at the left's per-frame width.** The right case slice is padded
+   with greyed future-projection frames to a fixed **26 frames** (half of the left's 52), so
+   each frame's rendered width matches the left across the 2fr/1fr split — without showing
+   all 52 weeks. A case longer than 52 weeks is invalid and must not be admitted.
 
 Also superseded earlier in R5's own text: the right third no longer shows "path … and a mini
 ghost sparkline" (it is a full OHLC case slice with all four MAs); the case id is the badge and
