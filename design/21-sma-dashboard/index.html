@@ -357,8 +357,10 @@
       }
       if (curY != null && entY != null) {
         var higherIsCurrent = o.current >= o.entry;
-        var curLabelY = higherIsCurrent ? curY - 3 : curY + 11;
-        var entLabelY = higherIsCurrent ? entY + 11 : entY - 3;
+        // symmetric visual gap: "above" uses -3, "below" uses +8 — the extra ~5 units
+        // account for the digit cap-height so both labels sit equidistant from their line.
+        var curLabelY = higherIsCurrent ? curY - 3 : curY + 8;
+        var entLabelY = higherIsCurrent ? entY + 8 : entY - 3;
         s2 += '<text class="l-current-label" x="' + (L - 3) + '" y="' + curLabelY.toFixed(1) + '" text-anchor="end">' + o.current.toFixed(2) + '</text>';
         s2 += '<text class="l-entry-label" x="' + (L - 3) + '" y="' + entLabelY.toFixed(1) + '" text-anchor="end">' + o.entry.toFixed(2) + '</text>';
       }

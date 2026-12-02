@@ -187,3 +187,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-02 | Add GTLB to SMA Tier 1 universe; confirm other requested symbols present | [C-20261202-1](logs/2026-12-02.md#c-20261202-1) |
 | 2026-12-02 | Add dashed current and entry price guidance lines to SMA dashboard | [C-20261202-2](logs/2026-12-02.md#c-20261202-2) |
 | 2026-12-02 | Add price labels for current and entry lines on SMA dashboard | [C-20261202-3](logs/2026-12-02.md#c-20261202-3) |
+| 2026-12-02 | Fix asymmetric gap between price label and its line | [C-20261202-4](logs/2026-12-02.md#c-20261202-4) |
