@@ -84,6 +84,9 @@
   /* today + trigger-start frame markers (left chart) */
   .l-today   { stroke: #67e8f9; stroke-width: 1.4; stroke-dasharray: 4 3; }
   .l-trigger { stroke: #f472b6; stroke-width: 1.4; stroke-dasharray: 2 2; }
+  /* matched window (left chart): translucent band start→today + solid start boundary */
+  .l-window  { fill: #67e8f9; opacity: .08; }
+  .l-start   { stroke: #e6edf3; stroke-width: 1.3; opacity: .85; }
   /* not-yet-happened frames (right chart): greyed out bars + MAs */
   .l-bars.future, .l-bars.down.future { fill: #3a4350; }
   .l-wick.future, .l-wick.down.future { stroke: #4a5560; opacity: .5; }
@@ -156,7 +159,8 @@
     <button type="button" data-layer="sma50" aria-pressed="true"><span class="sw" style="background:var(--sma50)"></span> SMA50</button>
     <button type="button" data-layer="sma200" aria-pressed="true"><span class="sw" style="background:var(--sma200)"></span> SMA200</button>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#67e8f9"></span> today</span>
-    <span class="lg-note"><span class="lg-sw" style="border-top-color:#f472b6"></span> trigger start</span>
+    <span class="lg-note"><span class="lg-sw" style="border-top-color:#e6edf3"></span> start</span>
+    <span class="lg-note"><span class="lg-sw" style="border-top-color:#f472b6"></span> trigger</span>
     <span class="lg-note"><span class="lg-sw" style="background:#3a4350"></span> future (not happened)</span>
   </div>
 </div>
@@ -264,7 +268,8 @@
      o.cutoff = the frame index beyond which the right chart is "future"
         (not-yet-happened) and therefore greyed out. null = all coloured.
      o.todayIdx = a "today" marker on the left chart (null = none).
-     o.triggerIdx = a "trigger start" marker on the left chart (null = none). */
+     o.triggerIdx = a "trigger start" marker on the left chart (null = none).
+     o.windowStart = left matched-window start frame (null = none). */
   function windowChart(s, o) {
     var W = o.W, H = o.H, L = o.L, R = o.R, T = o.T, B = o.B;
     var closes = s.closes, opens = s.opens, highs = s.highs, lows = s.lows;
@@ -291,6 +296,12 @@
     // per-week frame grid (§32 / R6): one faint vertical line per week, on BOTH charts
     for (var wi = 0; wi < closes.length; wi++) {
       s2 += '<line class="l-week" x1="' + px(wi).toFixed(1) + '" y1="' + T + '" x2="' + px(wi).toFixed(1) + '" y2="' + (H - B) + '"/>';
+    }
+    // matched window band (left chart): translucent fill from start → today,
+    // drawn behind the candles so the bars stay fully readable.
+    if (typeof o.windowStart === "number") {
+      var wx0 = px(o.windowStart).toFixed(1), wx1 = px(closes.length - 1).toFixed(1);
+      s2 += '<rect class="l-window" x="' + wx0 + '" y="' + T + '" width="' + (wx1 - wx0).toFixed(1) + '" height="' + (H - T - B) + '"/>';
     }
     // weekly candles: a center wick line (high→low) + a body (open→close).
     // Up red / down green; future frames greyed.
@@ -322,7 +333,11 @@
     ma("l-sma50", a50);
     ma("l-sma20", a20);
     ma("l-sma10", a10);
-    // frame markers (left chart): trigger start first, today on top
+    // frame markers (left chart): window start first, then trigger, today on top
+    if (typeof o.windowStart === "number") {
+      var sx = px(o.windowStart).toFixed(1);
+      s2 += '<line class="l-start" x1="' + sx + '" y1="' + T + '" x2="' + sx + '" y2="' + (H - B) + '"/>';
+    }
     if (typeof o.triggerIdx === "number") {
       var tx = px(o.triggerIdx).toFixed(1);
       s2 += '<line class="l-trigger" x1="' + tx + '" y1="' + T + '" x2="' + tx + '" y2="' + (H - B) + '"/>';
@@ -335,12 +350,27 @@
     return s2;
   }
 
-  /* ---- left hero: full-size 52-week window, with today + trigger markers ---- */
-  function chartSVG(s, stock) {
+  /* ---- matched window: the single source of truth shared by BOTH charts ----
+     cutoff   = last coloured (happened) frame index inside the case (0..weeks-1).
+     startIdx = the 52-week frame where the LEFT matched window begins, chosen so
+        that [startIdx, today] holds exactly (cutoff + 1) frames — the SAME count
+        as the coloured frames on the right. */
+  function matchWindow(lib, stock) {
+    var weeks = lib.weeks;
+    var stockTrigger = stock && stock.triggerIdx != null ? stock.triggerIdx : null;
+    var progress = stockTrigger != null ? (51 - stockTrigger) : 0;
+    var cutoff = Math.min(weeks - 1, lib.triggerIdx + progress);
+    var startIdx = 51 - cutoff;
+    return { weeks: weeks, cutoff: cutoff, startIdx: startIdx };
+  }
+
+  /* ---- left hero: full-size 52-week window, with matched window + markers ---- */
+  function chartSVG(s, stock, m) {
     return windowChart(s, {
       W: 620, H: 190, L: 42, R: 12, T: 12, B: 20, grid: true,
       todayIdx: s.closes.length - 1,
-      triggerIdx: stock && stock.triggerIdx != null ? stock.triggerIdx : null
+      triggerIdx: stock && stock.triggerIdx != null ? stock.triggerIdx : null,
+      windowStart: m.startIdx
     });
   }
 
@@ -348,7 +378,7 @@
      The case is the most recent `lib.weeks` weeks of the series. Its trigger
      frame is case-relative; the live stock's progress since ITS trigger maps
      onto the case, and everything after that point is greyed out as "future". */
-  function miniSVG(lib, stock) {
+  function miniSVG(lib, stock, m) {
     var full = series(lib.seed);
     var weeks = lib.weeks;
     var start = full.closes.length - weeks;
@@ -359,11 +389,8 @@
       sma10: tail(full.sma10), sma20: tail(full.sma20),
       sma50: tail(full.sma50), sma200: tail(full.sma200)
     };
-    var stockTrigger = stock && stock.triggerIdx != null ? stock.triggerIdx : null;
-    var progress = stockTrigger != null ? (51 - stockTrigger) : 0;
-    var cutoff = Math.min(weeks - 1, lib.triggerIdx + progress);
     return windowChart(s, {
-      W: 200, H: 80, L: 10, R: 6, T: 8, B: 8, grid: false, cutoff: cutoff
+      W: 200, H: 80, L: 10, R: 6, T: 8, B: 8, grid: false, cutoff: m.cutoff
     });
   }
 
@@ -371,6 +398,7 @@
   function row(stock, idx) {
     var s = series(stock.seed);
     var lib = LIB[idx % LIB.length];
+    var m = matchWindow(lib, stock);
     var chg = s.last - s.prev;
     var chgPct = s.prev ? (chg / s.prev * 100) : 0;
     return '<div class="sma-row">' +
@@ -386,7 +414,7 @@
             ' <span class="chg ' + (chg >= 0 ? "up" : "down") + '">' +
             (chg >= 0 ? "+" : "") + chg.toFixed(2) + " (" + (chgPct >= 0 ? "+" : "") + chgPct.toFixed(1) + "%)</span></span>" +
         '</div>' +
-        '<div class="chart">' + chartSVG(s, stock) + '</div>' +
+        '<div class="chart">' + chartSVG(s, stock, m) + '</div>' +
       '</div>' +
       '<div class="match">' +
         '<div class="match-card">' +
@@ -403,7 +431,7 @@
               '<span class="match-outcome ' + (lib.outcome === "SUCCESS" ? "success" : "failed") + '">' + lib.outcome + '</span>' +
             '</div>' +
           '</div>' +
-          miniSVG(lib, stock) +
+          miniSVG(lib, stock, m) +
         '</div>' +
       '</div>' +
     '</div>';

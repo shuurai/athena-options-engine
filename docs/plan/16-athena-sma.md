@@ -2343,3 +2343,23 @@ Measured at the end of `C-20261201-4`; detail in `logs/2026-12-01.md`.
 
 `.cursor/` and `docs/partnerships/` remain excluded; §24 stays `CONSOLIDATED, NOT APPROVED`;
 this batch is ideation only and does **not** authorise the engine `Iris` change or S1.
+
+### 32.8 Amend — operator feedback rounds (same day, `C-20261201-4`)
+
+The operator reviewed the round-1 board and issued successive refinements. Historical R5 text
+above is kept verbatim; this section records the net result of those rounds (latest last):
+
+1. **Right column becomes a 12–20 week case slice** (not the full 52w). `LIB` carries a
+   case-relative `triggerIdx` + `weeks`; `miniSVG` slices the tail of the series. Frames
+   already "happened" are coloured, later frames are greyed as future.
+2. **Left column gains a matched window.** `matchWindow(lib, stock)` is the single source of
+   truth for both charts: `cutoff` = last coloured case frame, `startIdx = 51 − cutoff`. The
+   left draws a translucent band + solid `start` line from `startIdx` to the dashed `today`
+   line, so `[startIdx, today]` holds exactly `cutoff + 1` frames — the **same count** as the
+   right's coloured frames. The `trigger` week (pink) remains marked for triggered/in-trade
+   rows; `future (not happened)` stays greyed on the right.
+
+Also superseded earlier in R5's own text: the right third no longer shows "path … and a mini
+ghost sparkline" (it is a full OHLC case slice with all four MAs); the case id is the badge and
+the symbol is the white title; similarity/outcome are positioned top-right/bottom-right. See
+`logs/2026-12-01.md` for per-round verification numbers.
