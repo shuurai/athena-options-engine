@@ -353,7 +353,7 @@ This is the working universe for the weekly SMA20 > SMA50 mean-reversion short s
 | Group | Symbols |
 |---|---|
 | **Core book** (already in live/paper rotation) | OKTA, U, MSFT, MU, TSLA, TWLO, SNOW |
-| **Tier 1 — High-beta software / AI software** (best fit for hill + SMA20 retest) | CRWD, PANW, ZS, NET, DDOG, MDB, TEAM, WDAY, HUBS, NOW, CRM, ADBE, INTU, SHOP, SQ/XYZ, PLTR, APP, RBLX, TTWO, ROKU, SPOT, DOCU, VEEV, FSLY, ESTC (+ core-book SNOW, OKTA, TWLO, U) |
+| **Tier 1 — High-beta software / AI software** (best fit for hill + SMA20 retest) | CRWD, PANW, ZS, NET, DDOG, MDB, GTLB, TEAM, WDAY, HUBS, NOW, CRM, ADBE, INTU, SHOP, SQ/XYZ, PLTR, APP, RBLX, TTWO, ROKU, SPOT, DOCU, VEEV, FSLY, ESTC (+ core-book SNOW, OKTA, TWLO, U) |
 | **Tier 2 — Semis / AI hardware** (higher beta, wider stops, earnings-sensitive) | NVDA, AMD, AVGO, MRVL, MPWR, TSM, INTC, SNDK, STX, WDC, LITE, COHR, MXL, SMTC, SITM, SWKS, QCOM, TXN, ADI, ON, MCHP, NXPI, ARM (+ core-book MU) |
 | **Tier 3 — Mega-cap tech / Mag7-style** (slower, cleaner hills, ballast shorts) | AAPL, GOOGL, AMZN, META, NFLX, ORCL, IBM, CSCO, ANET, DELL, SMCI, STX (+ core-book MSFT, Tier-1 CRM) |
 | **Tier 4 — High-beta narrative / EV / space / crypto-adjacent** (watch-only until §15.2 gate) | RIVN, LCID, NIO, XPEV, LI, RKLB, ASTS, LUNR, CBRS, COIN, MSTR, BMNR, HOOD, SOFI, NU, IONQ, CRWV, NBIS (+ core-book TSLA) |
