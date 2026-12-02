@@ -23,8 +23,10 @@ into monitoring gets **one row**; no grouping into state layers, no 3-column cas
     The case is a **12–20 week slice** (not the full 52w); frames already "happened" are
     coloured, not-yet-happened frames are greyed. The slice is **padded with greyed
     future-projection frames to 26** (= half of 52) so each frame renders at the **same
-    width as the left** column across the 2fr/1fr split. No path/duration/environment
-    clutter; typography and colour mirror the left side.
+    width as the left** column across the 2fr/1fr split. The right chart is also drawn at
+    the **left's viewBox scale** — same height (190), same vertical margins, same horizontal
+    grid — so chart height, frame-line and SMA-line thickness all match the left. No
+    path/duration/environment clutter; typography and colour mirror the left side.
 - **Legend block `COLOR & LINE SEMANTICS`** at the bottom, English only, no explanatory
   paragraph. Every chip is a `<button>` with `aria-pressed`; clicking toggles that layer
   (week bars / SMA10 / SMA20 / SMA50 / SMA200) **across all rows** at once. Static notes
@@ -50,6 +52,9 @@ clearly labelled as ideation fixtures — not live account data.
 - The **right** chart renders a fixed **26 frames** (half of the left's 52) so the per-frame
   rendered width matches the left across the 2fr/1fr split; a case longer than 52 weeks is
   treated as invalid.
+- The right chart shares the **left's viewBox scale** (`W 302 × H 190`, `T 12 / B 20`,
+  horizontal grid on) so its rendered height, grid-line thickness and SMA-line thickness are
+  pixel-identical to the left.
 
 ## Deliberately absent
 No engine route/`Iris` code, no live data, no SMA10/SMA200 back-port into canvases 15–20, no

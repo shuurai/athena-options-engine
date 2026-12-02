@@ -2362,6 +2362,10 @@ above is kept verbatim; this section records the net result of those rounds (lat
    with greyed future-projection frames to a fixed **26 frames** (half of the left's 52), so
    each frame's rendered width matches the left across the 2fr/1fr split — without showing
    all 52 weeks. A case longer than 52 weeks is invalid and must not be admitted.
+4. **Right column shares the left's rendering scale.** The right chart uses the left's
+   viewBox height (190) + vertical margins + horizontal grid and a width (`302`) chosen so
+   its per-unit scale equals the left's — making chart height, faint frame lines, and the
+   four SMA lines pixel-identical across both columns.
 
 Also superseded earlier in R5's own text: the right third no longer shows "path … and a mini
 ghost sparkline" (it is a full OHLC case slice with all four MAs); the case id is the badge and

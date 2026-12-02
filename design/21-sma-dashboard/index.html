@@ -380,7 +380,10 @@
      onto the case, and everything after that point is greyed out as "future".
      The slice is then padded with greyed future-projection frames up to
      RIGHT_FRAMES (= half of 52), so each frame renders at the SAME width as the
-     left column's 52 frames across the 2fr/1fr split. */
+     left column's 52 frames across the 2fr/1fr split.
+     It is also drawn at the LEFT's viewBox scale — same height (190), same
+     vertical margins, same horizontal grid — so stroke thickness, frame lines,
+     SMA lines and chart height all match the left pixel-for-pixel. */
   var RIGHT_FRAMES = 26;
 
   function miniSVG(lib, stock, m) {
@@ -408,8 +411,9 @@
     }
     var s = { closes: closes, opens: opens, highs: highs, lows: lows,
               sma10: a10, sma20: a20, sma50: a50, sma200: a200 };
+    // W chosen so (W - L - R)/25 == left pitch (566/51); H/T/B mirror the left.
     return windowChart(s, {
-      W: 200, H: 80, L: 10, R: 6, T: 8, B: 8, grid: false, cutoff: m.cutoff
+      W: 302, H: 190, L: 10, R: 15, T: 12, B: 20, grid: true, cutoff: m.cutoff
     });
   }
 
