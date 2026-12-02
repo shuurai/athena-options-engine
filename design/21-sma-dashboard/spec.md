@@ -16,11 +16,12 @@ into monitoring gets **one row**; no grouping into state layers, no 3-column cas
     candles (CN 涨红/跌绿, centre wick, per-bar variation) plus four moving averages.
     A **matched window** — a translucent band from a solid `start` line to the dashed `today`
     line — holds exactly as many frames as the right side shows *coloured* (happened); the
-    `trigger` week is marked inside it for triggered/in-trade rows. Two dashed horizontal
+    `trigger` week is marked inside it for triggered/in-trade rows, with a **down-pointing
+    arrow** at the top of the trigger line marking the short entry day. Two dashed horizontal
     price lines sit on the left: the **current price** (latest close) and the **entry price**
-    (short entry level = the SMA20 hurdle; guidance pre-setup, actual entry for
-    setup/in-trade). Each carries a **price label on the left**, coloured to match its line,
-    with the higher line's label above it and the lower line's label below it.
+    (the SMA20 hurdle as guidance pre-setup; for `IN_TRADE` it is the trigger-week close — a
+    realistic spread from current). Each carries a **price label on the left**, coloured to
+    match its line, with the higher line's label above it and the lower line's label below it.
   - **Right 1/3** — **most-similar library case** in a top-left / top-right / bottom-right
     arrangement: top-left = case id + symbol with the date beneath, top-right = similarity
     score with a small `SIMILARITY` label, a mini case chart, and bottom-right = outcome.

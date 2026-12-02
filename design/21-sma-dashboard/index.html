@@ -84,6 +84,7 @@
   /* today + trigger-start frame markers (left chart) */
   .l-today   { stroke: #67e8f9; stroke-width: 1.4; stroke-dasharray: 4 3; }
   .l-trigger { stroke: #f472b6; stroke-width: 1.4; stroke-dasharray: 2 2; }
+  .l-entry-arrow { fill: #f472b6; }
   /* matched window (left chart): translucent band start→today + solid start boundary */
   .l-window  { fill: #67e8f9; opacity: .08; }
   .l-start   { stroke: #94a3b8; stroke-width: 1.3; opacity: .85; }
@@ -165,7 +166,7 @@
     <button type="button" data-layer="sma200" aria-pressed="true"><span class="sw" style="background:var(--sma200)"></span> SMA200</button>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#67e8f9"></span> today</span>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#94a3b8"></span> start</span>
-    <span class="lg-note"><span class="lg-sw" style="border-top-color:#f472b6"></span> trigger</span>
+    <span class="lg-note"><span class="lg-sw" style="border-top-color:#f472b6"></span> trigger · entry</span>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#e6edf3"></span> current price</span>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#2dd4bf"></span> entry price</span>
     <span class="lg-note"><span class="lg-sw" style="background:#3a4350"></span> future (not happened)</span>
@@ -373,6 +374,11 @@
     if (typeof o.triggerIdx === "number") {
       var tx = px(o.triggerIdx).toFixed(1);
       s2 += '<line class="l-trigger" x1="' + tx + '" y1="' + T + '" x2="' + tx + '" y2="' + (H - B) + '"/>';
+      // down-pointing arrow at the top of the trigger line — marks the short entry day
+      var ax = px(o.triggerIdx);
+      s2 += '<path class="l-entry-arrow" d="M ' + (ax - 4).toFixed(1) + ' ' + (T + 1) +
+        ' L ' + (ax + 4).toFixed(1) + ' ' + (T + 1) +
+        ' L ' + ax.toFixed(1) + ' ' + (T + 7) + ' Z"/>';
     }
     if (typeof o.todayIdx === "number") {
       var dx = px(o.todayIdx).toFixed(1);
@@ -398,13 +404,18 @@
 
   /* ---- left hero: full-size 52-week window, with matched window + markers ---- */
   function chartSVG(s, stock, m) {
+    // entry price: for an in-trade short, use the actual trigger-week close (realistic
+    // spread from the current price); otherwise the SMA20 hurdle is the guidance level.
+    var entry = stock.state === "intrade" && stock.triggerIdx != null
+      ? s.closes[stock.triggerIdx]
+      : s.sma20[s.sma20.length - 1];
     return windowChart(s, {
       W: 620, H: 190, L: 42, R: 12, T: 12, B: 20, grid: true,
       todayIdx: s.closes.length - 1,
       triggerIdx: stock && stock.triggerIdx != null ? stock.triggerIdx : null,
       windowStart: m.startIdx,
       current: s.last,
-      entry: s.sma20[s.sma20.length - 1]
+      entry: entry
     });
   }
 

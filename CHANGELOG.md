@@ -188,3 +188,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-02 | Add dashed current and entry price guidance lines to SMA dashboard | [C-20261202-2](logs/2026-12-02.md#c-20261202-2) |
 | 2026-12-02 | Add price labels for current and entry lines on SMA dashboard | [C-20261202-3](logs/2026-12-02.md#c-20261202-3) |
 | 2026-12-02 | Fix asymmetric gap between price label and its line | [C-20261202-4](logs/2026-12-02.md#c-20261202-4) |
+| 2026-12-02 | Add realistic in-trade entry price and down-arrow entry marker | [C-20261202-5](logs/2026-12-02.md#c-20261202-5) |
