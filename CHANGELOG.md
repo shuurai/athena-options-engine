@@ -186,3 +186,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-01 | Add SMA Dashboard canvas repurposing Iris with four moving averages | [C-20261201-4](logs/2026-12-01.md#c-20261201-4) |
 | 2026-12-02 | Add GTLB to SMA Tier 1 universe; confirm other requested symbols present | [C-20261202-1](logs/2026-12-02.md#c-20261202-1) |
 | 2026-12-02 | Add dashed current and entry price guidance lines to SMA dashboard | [C-20261202-2](logs/2026-12-02.md#c-20261202-2) |
+| 2026-12-02 | Add price labels for current and entry lines on SMA dashboard | [C-20261202-3](logs/2026-12-02.md#c-20261202-3) |

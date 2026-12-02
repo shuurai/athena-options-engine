@@ -90,6 +90,8 @@
   /* horizontal price guidance (left chart): current + entry, dashed */
   .l-current { stroke: #e6edf3; stroke-width: 1.2; stroke-dasharray: 6 3; }
   .l-entry   { stroke: #2dd4bf; stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .l-current-label { fill: #e6edf3; font: 7px var(--mono); }
+  .l-entry-label   { fill: #2dd4bf; font: 7px var(--mono); }
   /* not-yet-happened frames (right chart): greyed out bars + MAs */
   .l-bars.future, .l-bars.down.future { fill: #3a4350; }
   .l-wick.future, .l-wick.down.future { stroke: #4a5560; opacity: .5; }
@@ -340,14 +342,26 @@
     ma("l-sma50", a50);
     ma("l-sma20", a20);
     ma("l-sma10", a10);
-    // horizontal price guidance (left chart): current price + entry price, dashed
-    if (typeof o.current === "number") {
-      var cy = py(o.current).toFixed(1);
-      s2 += '<line class="l-current" x1="' + L + '" y1="' + cy + '" x2="' + (W - R) + '" y2="' + cy + '"/>';
-    }
-    if (typeof o.entry === "number") {
-      var ey = py(o.entry).toFixed(1);
-      s2 += '<line class="l-entry" x1="' + L + '" y1="' + ey + '" x2="' + (W - R) + '" y2="' + ey + '"/>';
+    // horizontal price guidance (left chart): current price + entry price, dashed,
+    // each with a matching price label on the left — the higher line's label sits
+    // above it, the lower line's label sits below it (so the two never collide).
+    if (typeof o.current === "number" || typeof o.entry === "number") {
+      var curY = null, entY = null;
+      if (typeof o.current === "number") {
+        curY = py(o.current);
+        s2 += '<line class="l-current" x1="' + L + '" y1="' + curY.toFixed(1) + '" x2="' + (W - R) + '" y2="' + curY.toFixed(1) + '"/>';
+      }
+      if (typeof o.entry === "number") {
+        entY = py(o.entry);
+        s2 += '<line class="l-entry" x1="' + L + '" y1="' + entY.toFixed(1) + '" x2="' + (W - R) + '" y2="' + entY.toFixed(1) + '"/>';
+      }
+      if (curY != null && entY != null) {
+        var higherIsCurrent = o.current >= o.entry;
+        var curLabelY = higherIsCurrent ? curY - 3 : curY + 11;
+        var entLabelY = higherIsCurrent ? entY + 11 : entY - 3;
+        s2 += '<text class="l-current-label" x="' + (L - 3) + '" y="' + curLabelY.toFixed(1) + '" text-anchor="end">' + o.current.toFixed(2) + '</text>';
+        s2 += '<text class="l-entry-label" x="' + (L - 3) + '" y="' + entLabelY.toFixed(1) + '" text-anchor="end">' + o.entry.toFixed(2) + '</text>';
+      }
     }
     // frame markers (left chart): window start first, then trigger, today on top
     if (typeof o.windowStart === "number") {

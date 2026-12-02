@@ -19,7 +19,8 @@ into monitoring gets **one row**; no grouping into state layers, no 3-column cas
     `trigger` week is marked inside it for triggered/in-trade rows. Two dashed horizontal
     price lines sit on the left: the **current price** (latest close) and the **entry price**
     (short entry level = the SMA20 hurdle; guidance pre-setup, actual entry for
-    setup/in-trade).
+    setup/in-trade). Each carries a **price label on the left**, coloured to match its line,
+    with the higher line's label above it and the lower line's label below it.
   - **Right 1/3** — **most-similar library case** in a top-left / top-right / bottom-right
     arrangement: top-left = case id + symbol with the date beneath, top-right = similarity
     score with a small `SIMILARITY` label, a mini case chart, and bottom-right = outcome.

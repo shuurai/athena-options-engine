@@ -2370,7 +2370,8 @@ above is kept verbatim; this section records the net result of those rounds (lat
    the latest close and a dashed `entry price` line at the short entry level (the SMA20
    hurdle). Before setup the entry line is a *guidance*; for `SETUP` / `IN_TRADE` it is the
    actual entry. Both are dashed to stay legible among the many lines; the `start` marker is
-   recoloured slate so the white `current` line stays unambiguous.
+   recoloured slate so the white `current` line stays unambiguous. Each line carries a
+   matching price label on the left — the higher line labelled above, the lower below.
 
 Also superseded earlier in R5's own text: the right third no longer shows "path … and a mini
 ghost sparkline" (it is a full OHLC case slice with all four MAs); the case id is the badge and
