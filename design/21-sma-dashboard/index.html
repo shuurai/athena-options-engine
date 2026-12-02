@@ -86,7 +86,10 @@
   .l-trigger { stroke: #f472b6; stroke-width: 1.4; stroke-dasharray: 2 2; }
   /* matched window (left chart): translucent band start→today + solid start boundary */
   .l-window  { fill: #67e8f9; opacity: .08; }
-  .l-start   { stroke: #e6edf3; stroke-width: 1.3; opacity: .85; }
+  .l-start   { stroke: #94a3b8; stroke-width: 1.3; opacity: .85; }
+  /* horizontal price guidance (left chart): current + entry, dashed */
+  .l-current { stroke: #e6edf3; stroke-width: 1.2; stroke-dasharray: 6 3; }
+  .l-entry   { stroke: #2dd4bf; stroke-width: 1.2; stroke-dasharray: 4 4; }
   /* not-yet-happened frames (right chart): greyed out bars + MAs */
   .l-bars.future, .l-bars.down.future { fill: #3a4350; }
   .l-wick.future, .l-wick.down.future { stroke: #4a5560; opacity: .5; }
@@ -159,8 +162,10 @@
     <button type="button" data-layer="sma50" aria-pressed="true"><span class="sw" style="background:var(--sma50)"></span> SMA50</button>
     <button type="button" data-layer="sma200" aria-pressed="true"><span class="sw" style="background:var(--sma200)"></span> SMA200</button>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#67e8f9"></span> today</span>
-    <span class="lg-note"><span class="lg-sw" style="border-top-color:#e6edf3"></span> start</span>
+    <span class="lg-note"><span class="lg-sw" style="border-top-color:#94a3b8"></span> start</span>
     <span class="lg-note"><span class="lg-sw" style="border-top-color:#f472b6"></span> trigger</span>
+    <span class="lg-note"><span class="lg-sw" style="border-top-color:#e6edf3"></span> current price</span>
+    <span class="lg-note"><span class="lg-sw" style="border-top-color:#2dd4bf"></span> entry price</span>
     <span class="lg-note"><span class="lg-sw" style="background:#3a4350"></span> future (not happened)</span>
   </div>
 </div>
@@ -269,7 +274,9 @@
         (not-yet-happened) and therefore greyed out. null = all coloured.
      o.todayIdx = a "today" marker on the left chart (null = none).
      o.triggerIdx = a "trigger start" marker on the left chart (null = none).
-     o.windowStart = left matched-window start frame (null = none). */
+     o.windowStart = left matched-window start frame (null = none).
+     o.current = left current/latest price level (dashed) (null = none).
+     o.entry = left short entry price level (dashed) (null = none). */
   function windowChart(s, o) {
     var W = o.W, H = o.H, L = o.L, R = o.R, T = o.T, B = o.B;
     var closes = s.closes, opens = s.opens, highs = s.highs, lows = s.lows;
@@ -333,6 +340,15 @@
     ma("l-sma50", a50);
     ma("l-sma20", a20);
     ma("l-sma10", a10);
+    // horizontal price guidance (left chart): current price + entry price, dashed
+    if (typeof o.current === "number") {
+      var cy = py(o.current).toFixed(1);
+      s2 += '<line class="l-current" x1="' + L + '" y1="' + cy + '" x2="' + (W - R) + '" y2="' + cy + '"/>';
+    }
+    if (typeof o.entry === "number") {
+      var ey = py(o.entry).toFixed(1);
+      s2 += '<line class="l-entry" x1="' + L + '" y1="' + ey + '" x2="' + (W - R) + '" y2="' + ey + '"/>';
+    }
     // frame markers (left chart): window start first, then trigger, today on top
     if (typeof o.windowStart === "number") {
       var sx = px(o.windowStart).toFixed(1);
@@ -370,7 +386,9 @@
       W: 620, H: 190, L: 42, R: 12, T: 12, B: 20, grid: true,
       todayIdx: s.closes.length - 1,
       triggerIdx: stock && stock.triggerIdx != null ? stock.triggerIdx : null,
-      windowStart: m.startIdx
+      windowStart: m.startIdx,
+      current: s.last,
+      entry: s.sma20[s.sma20.length - 1]
     });
   }
 

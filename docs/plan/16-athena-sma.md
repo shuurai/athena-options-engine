@@ -2366,6 +2366,11 @@ above is kept verbatim; this section records the net result of those rounds (lat
    viewBox height (190) + vertical margins + horizontal grid and a width (`302`) chosen so
    its per-unit scale equals the left's — making chart height, faint frame lines, and the
    four SMA lines pixel-identical across both columns.
+5. **Left column adds horizontal price guidance (dashed).** A dashed `current price` line at
+   the latest close and a dashed `entry price` line at the short entry level (the SMA20
+   hurdle). Before setup the entry line is a *guidance*; for `SETUP` / `IN_TRADE` it is the
+   actual entry. Both are dashed to stay legible among the many lines; the `start` marker is
+   recoloured slate so the white `current` line stays unambiguous.
 
 Also superseded earlier in R5's own text: the right third no longer shows "path … and a mini
 ghost sparkline" (it is a full OHLC case slice with all four MAs); the case id is the badge and
