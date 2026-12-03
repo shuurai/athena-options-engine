@@ -190,3 +190,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-02 | Fix asymmetric gap between price label and its line | [C-20261202-4](logs/2026-12-02.md#c-20261202-4) |
 | 2026-12-02 | Add realistic in-trade entry price and down-arrow entry marker | [C-20261202-5](logs/2026-12-02.md#c-20261202-5) |
 | 2026-12-02 | Add stock detail mock: live case, info grid, top-10 similar | [C-20261202-6](logs/2026-12-02.md#c-20261202-6) |
+| 2026-12-03 | Merge forecast into live case and make top-10 a 2-column grid | [C-20261203-1](logs/2026-12-03.md#c-20261203-1) |

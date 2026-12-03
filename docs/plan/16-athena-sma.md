@@ -2404,3 +2404,12 @@ Reuse note: canvas 22 is self-contained (like canvas 21) but its `frame()`/`fan(
 domain and colours are copied verbatim from `design/shared/sma.js`, so the comparison shapes
 stay identical to the first mockup. Screens C (canvas 17) and this round-2 detail share the
 same visual primitive; canvas 22 is the operator-preferred three-part layout.
+
+### 33.1 Amend — operator review (2026-12-03, `C-20261203-1`)
+
+1. **Forecast merges into the live case.** The separate `fan()` panel is removed; the live
+   case goes **full width**, and the forecast is drawn **inside** it as the observed blue
+   price line continued **dashed** forward (12 extra week slots). This is an operator
+   simplification of §5.4's "fan, never a single line" — recorded, not hidden.
+2. **Top-10 grid is 2 columns** so each similar case renders large and legible (matching the
+   dashboard's right-column case card).

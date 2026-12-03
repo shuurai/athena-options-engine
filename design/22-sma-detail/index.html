@@ -51,8 +51,7 @@
   .conf { font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
   .conf.mid { color: #fbbf24; }
 
-  /* ---- top diagram: live frame + forecast fan -------------------------- */
-  .hero { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; margin-bottom: 14px; }
+  /* ---- top diagram: live case (full width) ------------------------------ */
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
   .panel h3 { margin: 0 0 10px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
   .live-wrap { border: 1px solid var(--accent); background: #0d1524; padding: 10px 12px; border-radius: 4px; }
@@ -77,21 +76,19 @@
   .sma-sma50 { fill: none; stroke: var(--sma50); stroke-width: 1.6; opacity: .9; stroke-linejoin: round; }
   .sma-observed { fill: none; stroke: var(--observed); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
   .sma-ghost { fill: none; stroke: var(--ghost); stroke-width: 1.8; stroke-dasharray: 5 4; opacity: .35; stroke-linejoin: round; }
+  .sma-forecast { fill: none; stroke: var(--observed); stroke-width: 2; stroke-dasharray: 6 4; opacity: .7; stroke-linejoin: round; }
   .sma-area { fill: var(--observed); opacity: .07; }
   .sma-trig-line { stroke: var(--trigger); stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
   .sma-pt { fill: var(--observed); }
   .sma-band { fill: var(--violet); opacity: .08; }
   .sma-zip { stroke: var(--violet); stroke-width: 1; stroke-dasharray: 2 3; opacity: .5; }
-  /* fan */
-  .f-band-outer { fill: var(--accent); opacity: .10; }
-  .f-median { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-dasharray: 6 4; }
-  .f-edge { fill: none; stroke: var(--accent); stroke-width: 1; opacity: .4; }
-  .f-label, .sma-axis { font: 9px var(--mono); fill: var(--text-3); }
+  .sma-axis { font: 9px var(--mono); fill: var(--text-3); }
 
   .legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 10.5px var(--mono); color: var(--text-3); margin-top: 10px; }
   .legend .lg { display: inline-flex; align-items: center; gap: 7px; }
   .legend .ln { width: 22px; height: 0; border-top: 2px solid var(--observed); }
   .legend .ln.dash { border-top: 2px dashed var(--ghost); opacity: .55; }
+  .legend .ln.fc { border-top: 2px dashed var(--observed); opacity: .8; }
   .legend .antilook { margin-left: auto; color: #fcd34d; font: 10px var(--mono); border: 1px solid #6b4a12; background: #241a08; padding: 4px 9px; }
 
   /* ---- info section ----------------------------------------------------- */
@@ -104,10 +101,10 @@
   .stat.warn .v { color: #fcd34d; }
   .flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
   .flag { display: inline-block; padding: 2px 7px; font: 9.5px var(--mono); color: #fcd34d; border: 1px solid #6b4a12; background: #241a08; clip-path: polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px); }
-  @media (max-width: 980px) { .hero { grid-template-columns: 1fr; } .info-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 980px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
 
   /* ---- top-10 similar grid --------------------------------------------- */
-  .ghosts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .ghosts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .ghostcard { border: 1px solid var(--border); background: var(--panel); border-radius: 5px; padding: 9px 10px; }
   .ghostcard .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px; }
   .ghostcard .g-id { font: 600 11px var(--mono); color: var(--text-2); }
@@ -115,8 +112,7 @@
   .ghostcard .g-meta { font: 9px var(--mono); color: var(--text-4); margin-top: 6px; display: flex; justify-content: space-between; }
   .ghostcard .g-meta .ok { color: #4ade80; }
   .ghostcard .g-meta .bad { color: #f87171; }
-  @media (max-width: 1100px) { .ghosts { grid-template-columns: repeat(3, 1fr); } }
-  @media (max-width: 760px)  { .ghosts { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 760px)  { .ghosts { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -141,26 +137,20 @@
   </div>
 </div>
 
-<!-- 1 · top diagram: current case + forecast fan -->
-<div class="hero">
-  <div class="panel">
-    <h3>Current case — observed (solid)</h3>
-    <div class="live-wrap"><div class="chart" id="live"></div></div>
-    <div class="axislabels">
-      <span class="a-zero">SMA20</span><span class="a-zone">SMA50</span>
-      <span class="a-t0">T0 trigger</span><span class="a-bars">week bars · red up / green down</span>
-      <span>y-axis · % change from week 0</span>
-    </div>
-    <div class="legend">
-      <span class="lg"><span class="ln"></span> observed past</span>
-      <span class="lg"><span class="ln dash"></span> library future (forecast aid)</span>
-      <span class="antilook">LIBRARY FUTURES NEVER INFLUENCE THE MATCH</span>
-    </div>
+<!-- 1 · top diagram: current case (full width) + dashed forecast -->
+<div class="panel" style="margin-bottom:14px">
+  <h3>Current case — observed (solid) + forecast (dashed)</h3>
+  <div class="live-wrap"><div class="chart" id="live"></div></div>
+  <div class="axislabels">
+    <span class="a-zero">SMA20</span><span class="a-zone">SMA50</span>
+    <span class="a-t0">T0 trigger</span><span class="a-bars">week bars · red up / green down</span>
+    <span>y-axis · % change from week 0</span>
   </div>
-  <div class="panel">
-    <h3>Forecast fan — 5 / 50 / 95</h3>
-    <div class="chart" id="fan"></div>
-    <div class="axislabels"><span>never a single line</span></div>
+  <div class="legend">
+    <span class="lg"><span class="ln"></span> observed past</span>
+    <span class="lg"><span class="ln fc"></span> forecast (dashed)</span>
+    <span class="lg"><span class="ln dash"></span> library future (grey ghost)</span>
+    <span class="antilook">LIBRARY FUTURES NEVER INFLUENCE THE MATCH</span>
   </div>
 </div>
 
@@ -185,25 +175,19 @@
   var GEO = { w: 300, h: 150, padL: 30, padR: 10, padT: 14, padB: 22 };
   var DOMAIN = { min: -15, max: 40 };
   var TOTAL = 52;
-  function x(i) { return GEO.padL + (i / (TOTAL - 1)) * (GEO.w - GEO.padL - GEO.padR); }
   function y(v) { var t = (DOMAIN.max - v) / (DOMAIN.max - DOMAIN.min); return GEO.padT + t * (GEO.h - GEO.padT - GEO.padB); }
-  function path(vals, offset) {
-    var o = offset || 0;
-    return vals.map(function (v, i) { return (i === 0 ? "M" : "L") + x(i + o).toFixed(1) + "," + y(v).toFixed(1); }).join(" ");
-  }
-  function area(vals, offset) {
-    var o = offset || 0;
-    return path(vals, o) + "L" + x(o + vals.length - 1).toFixed(1) + "," + y(DOMAIN.min).toFixed(1) + "L" + x(o).toFixed(1) + "," + y(DOMAIN.min).toFixed(1) + "Z";
-  }
   function trailingMean(arr, w) {
     return arr.map(function (_, i) { var n = Math.min(w, i + 1), s = 0; for (var j = i - n + 1; j <= i; j++) s += arr[j]; return s / n; });
   }
   function frame(o) {
     o = o || {};
     var obs = o.observed || [], fut = o.future || [];
+    var total = o.total || TOTAL;
+    var fx = function (i) { return GEO.padL + (i / (total - 1)) * (GEO.w - GEO.padL - GEO.padR); };
+    var ln = function (vals, off) { return vals.map(function (v, i) { return (i === 0 ? "M" : "L") + fx(i + (off || 0)).toFixed(1) + "," + y(v).toFixed(1); }).join(" "); };
     var s = '<svg viewBox="0 0 ' + GEO.w + " " + GEO.h + '" class="sma-svg" preserveAspectRatio="none" role="img" aria-label="normalised case shape">';
-    for (var wi = 0; wi < TOTAL; wi++) {
-      s += '<line class="sma-week' + (wi % 4 === 0 ? " sma-week-major" : "") + '" vector-effect="non-scaling-stroke" x1="' + x(wi).toFixed(1) + '" y1="' + GEO.padT + '" x2="' + x(wi).toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
+    for (var wi = 0; wi < total; wi++) {
+      s += '<line class="sma-week' + (wi % 4 === 0 ? " sma-week-major" : "") + '" vector-effect="non-scaling-stroke" x1="' + fx(wi).toFixed(1) + '" y1="' + GEO.padT + '" x2="' + fx(wi).toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
     }
     [30, 15, 0, -10].forEach(function (v) {
       s += '<line class="sma-grid" x1="' + GEO.padL + '" y1="' + y(v).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(v).toFixed(1) + '"/>';
@@ -211,11 +195,11 @@
     var sma20 = (o.sma20 && o.sma20.length) ? o.sma20.slice(0, obs.length) : trailingMean(obs, 20);
     var sma50 = (o.sma50 && o.sma50.length) ? o.sma50.slice(0, obs.length) : trailingMean(obs, 50);
     (o.subphases || []).forEach(function (sp) {
-      var x0 = x(sp.at), x1 = x(sp.at + sp.len);
+      var x0 = fx(sp.at), x1 = fx(sp.at + sp.len);
       s += '<rect class="sma-band" x="' + x0.toFixed(1) + '" y="' + GEO.padT + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (GEO.h - GEO.padT - GEO.padB) + '"/>';
     });
     if (obs.length) {
-      var barW = (GEO.w - GEO.padL - GEO.padR) / (TOTAL - 1) * 0.36;
+      var barW = (GEO.w - GEO.padL - GEO.padR) / (total - 1) * 0.36;
       s += '<g class="sma-bars">';
       for (var bi = 0; bi < obs.length; bi++) {
         var bc = obs[bi], bo = bi > 0 ? obs[bi - 1] : bc - 1.0;
@@ -223,52 +207,34 @@
         var wh = 0.7 + 1.0 * Math.abs(Math.sin(bi * 1.63));
         var wl = 0.7 + 1.0 * Math.abs(Math.cos(bi * 1.11));
         var bh = Math.max(bo, bc) + wh, bl = Math.min(bo, bc) - wl;
-        var bx = x(bi), yt = y(Math.max(bo, bc)), yb = Math.max(yt + 1.4, y(Math.min(bo, bc)));
+        var bx = fx(bi), yt = y(Math.max(bo, bc)), yb = Math.max(yt + 1.4, y(Math.min(bo, bc)));
         s += '<line class="sma-bar-wick ' + cls + '" vector-effect="non-scaling-stroke" x1="' + bx.toFixed(1) + '" y1="' + y(bh).toFixed(1) + '" x2="' + bx.toFixed(1) + '" y2="' + y(bl).toFixed(1) + '"/>';
         s += '<rect class="sma-bar-body ' + cls + '" x="' + (bx - barW / 2).toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + (yb - yt).toFixed(1) + '"/>';
       }
       s += '</g>';
     }
-    if (sma50.length > 1) s += '<path class="sma-sma50" d="' + path(sma50, 0) + '"/>';
-    if (sma20.length > 1) s += '<path class="sma-sma20" d="' + path(sma20, 0) + '"/>';
-    if (obs.length > 1) { s += '<path class="sma-area" d="' + area(obs, 0) + '"/>'; s += '<path class="sma-observed" d="' + path(obs, 0) + '"/>'; }
+    if (sma50.length > 1) s += '<path class="sma-sma50" d="' + ln(sma50, 0) + '"/>';
+    if (sma20.length > 1) s += '<path class="sma-sma20" d="' + ln(sma20, 0) + '"/>';
+    if (obs.length > 1) {
+      s += '<path class="sma-area" d="' + (ln(obs, 0) + "L" + fx(obs.length - 1).toFixed(1) + "," + y(DOMAIN.min).toFixed(1) + "L" + fx(0).toFixed(1) + "," + y(DOMAIN.min).toFixed(1) + "Z") + '"/>';
+      s += '<path class="sma-observed" d="' + ln(obs, 0) + '"/>';
+    }
     if (fut.length > 1) {
       var bridge = [obs.length ? obs[obs.length - 1] : fut[0]].concat(fut);
-      s += '<path class="sma-ghost" d="' + path(bridge, obs.length ? obs.length - 1 : 0) + '"/>';
+      var off = obs.length ? obs.length - 1 : 0;
+      s += '<path class="' + (o.forecast ? "sma-forecast" : "sma-ghost") + '" d="' + ln(bridge, off) + '"/>';
     }
     if (typeof o.triggerIdx === "number" && o.triggerIdx < obs.length && !o.compact) {
-      var tx = x(o.triggerIdx);
+      var tx = fx(o.triggerIdx);
       s += '<line class="sma-trig-line" x1="' + tx.toFixed(1) + '" y1="' + GEO.padT + '" x2="' + tx.toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
     }
     if (obs.length) {
-      var lx = x(obs.length - 1), ly = y(obs[obs.length - 1]);
+      var lx = fx(obs.length - 1), ly = y(obs[obs.length - 1]);
       s += '<circle class="sma-pt" cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.8"/>';
     }
     if (o.zipper && obs.length) {
-      var zx = x(obs.length - 1);
+      var zx = fx(obs.length - 1);
       s += '<line class="sma-zip" x1="' + zx.toFixed(1) + '" y1="' + GEO.padT + '" x2="' + zx.toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
-    }
-    s += "</svg>";
-    return s;
-  }
-  function fan(o) {
-    o = o || {};
-    var p05 = o.p05 || [], p50 = o.p50 || [], p95 = o.p95 || [];
-    var W = 560, H = 150, L = 34, R = 12, T = 12, B = 22;
-    var lo = DOMAIN.min, hi = DOMAIN.max;
-    var px = function (i) { return L + (i / (p50.length - 1)) * (W - L - R); };
-    var py = function (v) { return T + ((hi - v) / (hi - lo)) * (H - T - B); };
-    var poly = function (a, b) { var up = a.map(function (v, i) { return px(i).toFixed(1) + "," + py(v).toFixed(1); }); var dn = b.map(function (v, i) { return px(i).toFixed(1) + "," + py(v).toFixed(1); }).reverse(); return up.concat(dn).join(" "); };
-    var s = '<svg viewBox="0 0 ' + W + " " + H + '" class="sma-svg" role="img" aria-label="forecast fan">';
-    [hi, (hi + lo) / 2, lo].forEach(function (v) {
-      s += '<line class="sma-grid" x1="' + L + '" y1="' + py(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + py(v).toFixed(1) + '"/>';
-      s += '<text class="sma-axis" x="2" y="' + (py(v) + 3).toFixed(1) + '">' + (v > 0 ? "+" : "") + Math.round(v) + "%</text>";
-    });
-    if (p05.length) s += '<polygon class="f-band-outer" points="' + poly(p95, p05) + '"/>';
-    if (p50.length) {
-      s += '<polyline class="f-median" points="' + p50.map(function (v, i) { return px(i).toFixed(1) + "," + py(v).toFixed(1); }).join(" ") + '"/>';
-      s += '<polyline class="f-edge" points="' + p95.map(function (v, i) { return px(i).toFixed(1) + "," + py(v).toFixed(1); }).join(" ") + '"/>';
-      s += '<polyline class="f-edge" points="' + p05.map(function (v, i) { return px(i).toFixed(1) + "," + py(v).toFixed(1); }).join(" ") + '"/>';
     }
     s += "</svg>";
     return s;
@@ -317,16 +283,10 @@
   LIB.sort(function (a, b) { return b.score - a.score; });   // most similar first
 
   /* ==== render ==== */
-  document.getElementById("live").innerHTML = frame({ observed: live.observed, sma20: live.sma20, sma50: live.sma50, triggerIdx: live.triggerIdx, subphases: live.subphases });
-
   var last = live.observed[live.observed.length - 1];
-  var p05 = [], p50 = [], p95 = [];
-  for (var f = 1; f <= 12; f++) {
-    p50.push(last + (-0.8) * f);
-    p05.push(last + (-1.8) * f);
-    p95.push(last + (+0.4) * f);
-  }
-  document.getElementById("fan").innerHTML = fan({ p05: p05, p50: p50, p95: p95 });
+  var forecast = [];
+  for (var f = 1; f <= 12; f++) forecast.push(last + (-0.7) * f);
+  document.getElementById("live").innerHTML = frame({ observed: live.observed, sma20: live.sma20, sma50: live.sma50, triggerIdx: live.triggerIdx, subphases: live.subphases, future: forecast, forecast: true, total: 64 });
 
   var info = [
     { k: "Time to SMA50", v: "6w", sub: "median · IQR 4–9w" },

@@ -9,21 +9,23 @@ Clicking a stock on the SMA Dashboard (canvas 21) opens its **case detail**: doe
 case's shape resemble the cases that worked, and what do the numbers say?
 
 ## Structure (three parts)
-1. **Top diagram** — the live case (`frame()`, solid observed, 52-week %-change-from-week-0
-   domain, SMA20 white + SMA50 orange, CN 涨红/跌绿 bars, `T0` trigger + `RE_TEST` sub-phase
-   band) beside a **forecast fan** (`fan()`, 5/50/95 percentiles — never a single line).
+1. **Top diagram** — the live case, **full width** (`frame()` solid observed, 52-week
+   %-change-from-week-0 domain, SMA20 white + SMA50 orange, CN 涨红/跌绿 bars, `T0` trigger +
+   `RE_TEST` sub-phase band), with the **forecast drawn inside**: the observed blue price line
+   continues as a **dashed blue** line forward into the future (12 extra week slots).
 2. **Info section** — a 4-column stat grid of the useful details: time-to-SMA50 (median +
    IQR), expected holding period, take-profit zone (SMA50), entry, MAE-derived stop, expected
    R, confidence (`LOW/MID/HIGH`), match confidence (top-1 − top-2), top-10 success rate,
    heat, **next earnings**, R-multiple, plus a red-flag row.
-3. **Top-10 similar grid** — ten library cases, **most similar first** (score descending),
-   each rendered with the **same `frame()` diagram** (observed solid + dashed ~35% ghost
-   future + "zipper" at case-day N), so shapes are visually comparable (§6.4).
+3. **Top-10 similar grid** — ten library cases, **most similar first** (score descending), in a
+   **2-column grid** so each case is large and legible, each rendered with the **same
+   `frame()` diagram** (observed solid + dashed ~35% grey ghost future + "zipper" at case-day
+   N), so shapes are visually comparable (§6.4).
 
 ## Reuse
-The case-frame diagrams (`frame()` / `fan()`, 300×150 viewBox, `−15%…+40%` % domain, 52-week
-window, SMA20/SMA50, ghost future) are **reused from the first-mockup primitives**
-(`design/shared/sma.js`), copied self-contained into this canvas so it renders from any root.
+The case-frame diagram (`frame()`, 300×150 viewBox, `−15%…+40%` % domain, SMA20/SMA50, ghost
+future) is **reused from the first-mockup primitive** (`design/shared/sma.js`), copied
+self-contained into this canvas so it renders from any root.
 
 ## Honest states
 `INSUFFICIENT_LIBRARY` (below 50 completed cases, D5) shows progress, no fabricated Top-10 /
@@ -34,5 +36,8 @@ I1 honest states · I2 no look-ahead (ghost futures never influence the match) �
 · I5 normalized comparability (no dollar amounts on comparison axes) · I7 confidence shown.
 
 ## Deliberately absent
-No single-line forecast; no numeric pass/fail verdict on a level; no idle animation; no legacy
-strategy surface; no Chinese in labels; no mobile layout (G7).
+No numeric pass/fail verdict on a level; no idle animation; no legacy strategy surface; no
+Chinese in labels; no mobile layout (G7).
+
+> Note: the forecast is a **single dashed line** (operator-requested simplification of §5.4's
+> fan, recorded in §33).
