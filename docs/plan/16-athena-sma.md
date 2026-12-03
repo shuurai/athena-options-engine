@@ -2413,3 +2413,12 @@ same visual primitive; canvas 22 is the operator-preferred three-part layout.
    simplification of §5.4's "fan, never a single line" — recorded, not hidden.
 2. **Top-10 grid is 2 columns** so each similar case renders large and legible (matching the
    dashboard's right-column case card).
+
+### 33.2 Amend — diagrams replaced with canvas 21 (2026-12-03, `C-20261203-2`)
+
+The operator rejected the round-1 case-frame diagrams (2-MA, `% change from week 0`). Canvas 22
+now uses **the exact `21-sma-dashboard` diagrams** — the shared `series()` / `windowChart()`
+renderer with **four Finviz MAs** (SMA10/20/50/200) over weekly OHLC candles. The top diagram is
+the 52-week hero (today/trigger/matched window/current/entry lines); each Top-10 card is a
+`miniSVG` case slice with greyed future frames. The forecast is now canvas 21's **greyed future**
+frames, not a dashed line.

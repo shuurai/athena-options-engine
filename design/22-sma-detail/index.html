@@ -9,13 +9,12 @@
     --bg: #0b0e13; --panel: #10141c; --panel-2: #121826;
     --border: #1e2632; --border-strong: #2a3444;
     --text: #e6edf3; --text-2: #b8c2cf; --text-3: #8b98a9; --text-4: #5b6878;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
     --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    /* first-mockup case-frame palette (reused from design/shared/sma.js + tokens) */
-    --sma20: #ffffff; --sma50: #ff8f1f;
-    --observed: #6b96f2; --ghost: #9aa5b1; --trigger: #eab308; --violet: #a78bfa;
-    --price-up: #ea3943; --price-down: #16c784;
-    --accent: #6b96f2;
+    /* SMA line palette — Finviz: SMA10 blue · SMA20 purple · SMA50 orange · SMA200 yellow */
+    --sma10: #4da3ff; --sma20: #c084fc; --sma50: #ff8f1f; --sma200: #facc15;
+    --price-up: #f04a5a; --price-down: #2ecc8f;
+    --ghost: #8b98a9; --accent: #4da3ff;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
@@ -34,7 +33,6 @@
   .fixture-bar .dot { width: 7px; height: 7px; background: #f7931a; flex-shrink: 0; }
 
   .head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-  .head .id { line-height: 1.25; }
   .head .sym { font: 700 20px var(--mono); letter-spacing: .02em; }
   .head .name { font: 12px var(--mono); color: var(--text-4); margin-top: 2px; }
   .head .tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
@@ -46,70 +44,62 @@
     border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text-3);
     clip-path: polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px); }
   .chip::before { content: ""; width: 6px; height: 6px; background: currentColor; }
-  .chip.trig    { color: #fbbf24; border-color: #6b4a12; background: #241a08; }
-  .chip.path    { color: #c4b5fd; border-color: #4c3a8a; background: #171233; }
-  .conf { font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-  .conf.mid { color: #fbbf24; }
+  .chip.trig { color: #fbbf24; border-color: #6b4a12; background: #241a08; }
+  .chip.path { color: #c4b5fd; border-color: #4c3a8a; background: #171233; }
+  .conf { font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fbbf24; }
 
-  /* ---- top diagram: live case (full width) ------------------------------ */
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; }
   .panel h3 { margin: 0 0 10px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
-  .live-wrap { border: 1px solid var(--accent); background: #0d1524; padding: 10px 12px; border-radius: 4px; }
   .chart { width: 100%; }
   .chart svg { display: block; width: 100%; height: auto; }
-  .axislabels { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px;
-    font: 9.5px var(--mono); color: var(--text-4); letter-spacing: .03em; }
-  .axislabels .a-zero { color: var(--sma20); }
-  .axislabels .a-zone { color: var(--sma50); }
-  .axislabels .a-t0 { color: var(--trigger); }
-  .axislabels .a-bars { color: var(--price-up); }
 
-  /* case-frame SVG layers (reused from shared/sma.css) */
-  .sma-grid { stroke: #1a212b; stroke-width: 1; }
-  .sma-week { stroke: #1b2430; stroke-width: 1; }
-  .sma-week-major { stroke: #2b3746; }
-  .sma-bar-wick { stroke-width: 1.2; opacity: .9; }
-  .sma-bar-body { opacity: .8; }
-  .sma-bar-wick.up,   .sma-bar-body.up   { stroke: var(--price-up);   fill: var(--price-up); }
-  .sma-bar-wick.down, .sma-bar-body.down { stroke: var(--price-down); fill: var(--price-down); }
-  .sma-sma20 { fill: none; stroke: var(--sma20); stroke-width: 2; opacity: 1; }
-  .sma-sma50 { fill: none; stroke: var(--sma50); stroke-width: 1.6; opacity: .9; stroke-linejoin: round; }
-  .sma-observed { fill: none; stroke: var(--observed); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-  .sma-ghost { fill: none; stroke: var(--ghost); stroke-width: 1.8; stroke-dasharray: 5 4; opacity: .35; stroke-linejoin: round; }
-  .sma-forecast { fill: none; stroke: var(--observed); stroke-width: 2; stroke-dasharray: 6 4; opacity: .7; stroke-linejoin: round; }
-  .sma-area { fill: var(--observed); opacity: .07; }
-  .sma-trig-line { stroke: var(--trigger); stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
-  .sma-pt { fill: var(--observed); }
-  .sma-band { fill: var(--violet); opacity: .08; }
-  .sma-zip { stroke: var(--violet); stroke-width: 1; stroke-dasharray: 2 3; opacity: .5; }
-  .sma-axis { font: 9px var(--mono); fill: var(--text-3); }
+  /* ---- diagram layers (exact from 21-sma-dashboard) ---- */
+  .l-bars { fill: var(--price-up); }
+  .l-bars.down { fill: var(--price-down); }
+  .l-wick { stroke: var(--price-up); stroke-width: 1; opacity: .8; }
+  .l-wick.down { stroke: var(--price-down); }
+  .l-sma10  { fill: none; stroke: var(--sma10);  stroke-width: 1.4; }
+  .l-sma20  { fill: none; stroke: var(--sma20);  stroke-width: 1.6; }
+  .l-sma50  { fill: none; stroke: var(--sma50);  stroke-width: 1.6; }
+  .l-sma200 { fill: none; stroke: var(--sma200); stroke-width: 1.2; opacity: .9; }
+  .grid-line { stroke: #1a212b; stroke-width: 1; }
+  .l-week { stroke: #141c26; stroke-width: 1; }
+  .l-today   { stroke: #67e8f9; stroke-width: 1.4; stroke-dasharray: 4 3; }
+  .l-trigger { stroke: #f472b6; stroke-width: 1.4; stroke-dasharray: 2 2; }
+  .l-entry-arrow { fill: #f472b6; }
+  .l-window  { fill: #67e8f9; opacity: .08; }
+  .l-start   { stroke: #94a3b8; stroke-width: 1.3; opacity: .85; }
+  .l-current { stroke: #e6edf3; stroke-width: 1.2; stroke-dasharray: 6 3; }
+  .l-entry   { stroke: #2dd4bf; stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .l-current-label { fill: #e6edf3; font: 7px var(--mono); }
+  .l-entry-label   { fill: #2dd4bf; font: 7px var(--mono); }
+  .l-bars.future, .l-bars.down.future { fill: #3a4350; }
+  .l-wick.future, .l-wick.down.future { stroke: #4a5560; opacity: .5; }
+  .l-sma10.future, .l-sma20.future, .l-sma50.future, .l-sma200.future { stroke: #4a5560; opacity: .55; }
 
-  .legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 10.5px var(--mono); color: var(--text-3); margin-top: 10px; }
+  .legend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 10.5px var(--mono); color: var(--text-3); margin-top: 12px; }
   .legend .lg { display: inline-flex; align-items: center; gap: 7px; }
-  .legend .ln { width: 22px; height: 0; border-top: 2px solid var(--observed); }
-  .legend .ln.dash { border-top: 2px dashed var(--ghost); opacity: .55; }
-  .legend .ln.fc { border-top: 2px dashed var(--observed); opacity: .8; }
-  .legend .antilook { margin-left: auto; color: #fcd34d; font: 10px var(--mono); border: 1px solid #6b4a12; background: #241a08; padding: 4px 9px; }
+  .legend .sw { width: 16px; height: 3px; border-radius: 1px; }
+  .legend .dash { width: 16px; height: 0; border-top: 2px dashed currentColor; }
 
-  /* ---- info section ----------------------------------------------------- */
-  .info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 11px 13px; }
+  /* ---- info section ---- */
+  .info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 11px 13px; }
   .stat .k { font: 9px var(--mono); color: var(--text-4); text-transform: uppercase; letter-spacing: .07em; }
   .stat .v { font: 600 15px var(--mono); color: var(--text); margin-top: 4px; }
-  .stat .v small { font: 10.5px var(--mono); color: var(--text-3); font-weight: 400; }
   .stat .sub { font: 10px var(--mono); color: var(--text-3); margin-top: 3px; }
   .stat.warn .v { color: #fcd34d; }
-  .flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
   .flag { display: inline-block; padding: 2px 7px; font: 9.5px var(--mono); color: #fcd34d; border: 1px solid #6b4a12; background: #241a08; clip-path: polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px); }
   @media (max-width: 980px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
 
-  /* ---- top-10 similar grid --------------------------------------------- */
+  /* ---- top-10 similar grid (2 columns) ---- */
   .ghosts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  .ghostcard { border: 1px solid var(--border); background: var(--panel); border-radius: 5px; padding: 9px 10px; }
-  .ghostcard .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px; }
-  .ghostcard .g-id { font: 600 11px var(--mono); color: var(--text-2); }
+  .ghostcard { border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 11px 13px; }
+  .ghostcard .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px; }
+  .ghostcard .g-id { font: 600 12px var(--mono); color: var(--text-2); }
   .ghostcard .g-score { font: 10px var(--mono); color: #93c5fd; }
-  .ghostcard .g-meta { font: 9px var(--mono); color: var(--text-4); margin-top: 6px; display: flex; justify-content: space-between; }
+  .ghostcard .g-meta { font: 9px var(--mono); color: var(--text-4); margin-top: 7px; display: flex; justify-content: space-between; }
   .ghostcard .g-meta .ok { color: #4ade80; }
   .ghostcard .g-meta .bad { color: #f87171; }
   @media (max-width: 760px)  { .ghosts { grid-template-columns: 1fr; } }
@@ -119,43 +109,43 @@
 
 <div class="crumb"><a href="21-sma-dashboard.html">← Dashboard</a><span class="sep">/</span>NVDA · case detail</div>
 
-<div class="fixture-bar"><span class="dot"></span> IDEATION FIXTURE — synthetic case data, not live account data <span style="color:#b58b3a;margin-left:auto;text-transform:none;letter-spacing:0">case comparison · ghost-car · top-10 similar</span></div>
+<div class="fixture-bar"><span class="dot"></span> IDEATION FIXTURE — synthetic case data, not live account data <span style="color:#b58b3a;margin-left:auto;text-transform:none;letter-spacing:0">case comparison · top-10 similar</span></div>
 
 <div class="head">
   <div class="id">
     <div class="tags">
       <span class="chip trig">TRIGGERED</span>
       <span class="chip path">RE_TEST</span>
-      <span class="conf mid">confidence · MID</span>
+      <span class="conf">confidence · MID</span>
     </div>
     <div class="sym">NVDA</div>
     <div class="name">NVIDIA Corporation</div>
   </div>
   <div class="right">
-    case-day <b>52</b> · T0 anchor<br>
-    updated 2026-12-02 21:33 ET
+    case-day <b>52</b><br>
+    updated 2026-12-03 08:00 ET
   </div>
 </div>
 
-<!-- 1 · top diagram: current case (full width) + dashed forecast -->
-<div class="panel" style="margin-bottom:14px">
-  <h3>Current case — observed (solid) + forecast (dashed)</h3>
-  <div class="live-wrap"><div class="chart" id="live"></div></div>
-  <div class="axislabels">
-    <span class="a-zero">SMA20</span><span class="a-zone">SMA50</span>
-    <span class="a-t0">T0 trigger</span><span class="a-bars">week bars · red up / green down</span>
-    <span>y-axis · % change from week 0</span>
-  </div>
+<!-- 1 · top diagram: current case (full width) -->
+<div class="panel">
+  <h3>Current case — 52-week window</h3>
+  <div class="chart" id="live"></div>
   <div class="legend">
-    <span class="lg"><span class="ln"></span> observed past</span>
-    <span class="lg"><span class="ln fc"></span> forecast (dashed)</span>
-    <span class="lg"><span class="ln dash"></span> library future (grey ghost)</span>
-    <span class="antilook">LIBRARY FUTURES NEVER INFLUENCE THE MATCH</span>
+    <span class="lg"><span class="sw" style="background:var(--sma10)"></span>SMA10</span>
+    <span class="lg"><span class="sw" style="background:var(--sma20)"></span>SMA20</span>
+    <span class="lg"><span class="sw" style="background:var(--sma50)"></span>SMA50</span>
+    <span class="lg"><span class="sw" style="background:var(--sma200)"></span>SMA200</span>
+    <span class="lg" style="color:#67e8f9"><span class="dash"></span>today</span>
+    <span class="lg" style="color:#f472b6"><span class="dash"></span>trigger · entry</span>
+    <span class="lg" style="color:#e6edf3"><span class="dash"></span>current price</span>
+    <span class="lg" style="color:#2dd4bf"><span class="dash"></span>entry price</span>
+    <span class="lg" style="color:#8b98a9"><span class="dash"></span>future (greyed)</span>
   </div>
 </div>
 
 <!-- 2 · info section -->
-<div class="panel" style="margin-bottom:14px">
+<div class="panel">
   <h3>Signal &amp; forecast</h3>
   <div class="info-grid" id="info"></div>
   <div class="flags" id="flags"></div>
@@ -171,136 +161,235 @@
 (function () {
   "use strict";
 
-  /* ==== case-frame geometry + primitives (reused from design/shared/sma.js) ==== */
-  var GEO = { w: 300, h: 150, padL: 30, padR: 10, padT: 14, padB: 22 };
-  var DOMAIN = { min: -15, max: 40 };
-  var TOTAL = 52;
-  function y(v) { var t = (DOMAIN.max - v) / (DOMAIN.max - DOMAIN.min); return GEO.padT + t * (GEO.h - GEO.padT - GEO.padB); }
-  function trailingMean(arr, w) {
-    return arr.map(function (_, i) { var n = Math.min(w, i + 1), s = 0; for (var j = i - n + 1; j <= i; j++) s += arr[j]; return s / n; });
-  }
-  function frame(o) {
-    o = o || {};
-    var obs = o.observed || [], fut = o.future || [];
-    var total = o.total || TOTAL;
-    var fx = function (i) { return GEO.padL + (i / (total - 1)) * (GEO.w - GEO.padL - GEO.padR); };
-    var ln = function (vals, off) { return vals.map(function (v, i) { return (i === 0 ? "M" : "L") + fx(i + (off || 0)).toFixed(1) + "," + y(v).toFixed(1); }).join(" "); };
-    var s = '<svg viewBox="0 0 ' + GEO.w + " " + GEO.h + '" class="sma-svg" preserveAspectRatio="none" role="img" aria-label="normalised case shape">';
-    for (var wi = 0; wi < total; wi++) {
-      s += '<line class="sma-week' + (wi % 4 === 0 ? " sma-week-major" : "") + '" vector-effect="non-scaling-stroke" x1="' + fx(wi).toFixed(1) + '" y1="' + GEO.padT + '" x2="' + fx(wi).toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
+  /* ---- deterministic 260-week price series (exact from 21-sma-dashboard) ---- */
+  function series(seed) {
+    var legs = [
+      [3, 5], [0, 2], [9, 5], [2, 3], [18, 7], [8, 4], [28, 7], [13, 4],
+      [34, 3], [20, 2], [-12, 4], [-4, 2], [16, 2], [12, 2], [8, 3], [-2, 3],
+      [14, 6], [6, 4], [24, 8], [10, 5], [-10, 5], [4, 3], [18, 5], [9, 3]
+    ];
+    var base = 80 + seed * 12;
+    var all = [];
+    var p = base - 12;
+    for (var i = 0; i < 208; i++) {
+      p += (base - p) * 0.06 + Math.sin(i * 0.35 + seed) * 0.9;
+      all.push(p);
     }
-    [30, 15, 0, -10].forEach(function (v) {
-      s += '<line class="sma-grid" x1="' + GEO.padL + '" y1="' + y(v).toFixed(1) + '" x2="' + (GEO.w - GEO.padR) + '" y2="' + y(v).toFixed(1) + '"/>';
-    });
-    var sma20 = (o.sma20 && o.sma20.length) ? o.sma20.slice(0, obs.length) : trailingMean(obs, 20);
-    var sma50 = (o.sma50 && o.sma50.length) ? o.sma50.slice(0, obs.length) : trailingMean(obs, 50);
-    (o.subphases || []).forEach(function (sp) {
-      var x0 = fx(sp.at), x1 = fx(sp.at + sp.len);
-      s += '<rect class="sma-band" x="' + x0.toFixed(1) + '" y="' + GEO.padT + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (GEO.h - GEO.padT - GEO.padB) + '"/>';
-    });
-    if (obs.length) {
-      var barW = (GEO.w - GEO.padL - GEO.padR) / (total - 1) * 0.36;
-      s += '<g class="sma-bars">';
-      for (var bi = 0; bi < obs.length; bi++) {
-        var bc = obs[bi], bo = bi > 0 ? obs[bi - 1] : bc - 1.0;
-        var up = bc >= bo, cls = up ? "up" : "down";
-        var wh = 0.7 + 1.0 * Math.abs(Math.sin(bi * 1.63));
-        var wl = 0.7 + 1.0 * Math.abs(Math.cos(bi * 1.11));
-        var bh = Math.max(bo, bc) + wh, bl = Math.min(bo, bc) - wl;
-        var bx = fx(bi), yt = y(Math.max(bo, bc)), yb = Math.max(yt + 1.4, y(Math.min(bo, bc)));
-        s += '<line class="sma-bar-wick ' + cls + '" vector-effect="non-scaling-stroke" x1="' + bx.toFixed(1) + '" y1="' + y(bh).toFixed(1) + '" x2="' + bx.toFixed(1) + '" y2="' + y(bl).toFixed(1) + '"/>';
-        s += '<rect class="sma-bar-body ' + cls + '" x="' + (bx - barW / 2).toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + (yb - yt).toFixed(1) + '"/>';
+    var px = 0, raw = [];
+    legs.forEach(function (lg) {
+      var t = lg[0], n = lg[1];
+      for (var k = 0; k < n; k++) {
+        px += (t - px) / (n - k);
+        raw.push(px + Math.sin(raw.length * 0.9 + seed) * 0.5);
       }
-      s += '</g>';
+    });
+    var z = raw[0];
+    raw = raw.slice(0, 52).map(function (v) { return v - z; });
+    var ref = all[all.length - 1];
+    var recent = raw.map(function (pct) { return ref * (1 + pct / 100); });
+    all = all.concat(recent);
+    function ma(arr, w) {
+      return arr.map(function (_, i) {
+        if (i < w - 1) return null;
+        var s = 0; for (var j = i - w + 1; j <= i; j++) s += arr[j];
+        return s / w;
+      });
     }
-    if (sma50.length > 1) s += '<path class="sma-sma50" d="' + ln(sma50, 0) + '"/>';
-    if (sma20.length > 1) s += '<path class="sma-sma20" d="' + ln(sma20, 0) + '"/>';
-    if (obs.length > 1) {
-      s += '<path class="sma-area" d="' + (ln(obs, 0) + "L" + fx(obs.length - 1).toFixed(1) + "," + y(DOMAIN.min).toFixed(1) + "L" + fx(0).toFixed(1) + "," + y(DOMAIN.min).toFixed(1) + "Z") + '"/>';
-      s += '<path class="sma-observed" d="' + ln(obs, 0) + '"/>';
+    var start = 208;
+    var closes = all.slice(start);
+    function rnd(i, salt) {
+      var x = Math.sin(seed * 71.3 + i * 13.7 + salt * 31.1) * 43758.5453;
+      return x - Math.floor(x);
     }
-    if (fut.length > 1) {
-      var bridge = [obs.length ? obs[obs.length - 1] : fut[0]].concat(fut);
-      var off = obs.length ? obs.length - 1 : 0;
-      s += '<path class="' + (o.forecast ? "sma-forecast" : "sma-ghost") + '" d="' + ln(bridge, off) + '"/>';
-    }
-    if (typeof o.triggerIdx === "number" && o.triggerIdx < obs.length && !o.compact) {
-      var tx = fx(o.triggerIdx);
-      s += '<line class="sma-trig-line" x1="' + tx.toFixed(1) + '" y1="' + GEO.padT + '" x2="' + tx.toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
-    }
-    if (obs.length) {
-      var lx = fx(obs.length - 1), ly = y(obs[obs.length - 1]);
-      s += '<circle class="sma-pt" cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.8"/>';
-    }
-    if (o.zipper && obs.length) {
-      var zx = fx(obs.length - 1);
-      s += '<line class="sma-zip" x1="' + zx.toFixed(1) + '" y1="' + GEO.padT + '" x2="' + zx.toFixed(1) + '" y2="' + (GEO.h - GEO.padB) + '"/>';
-    }
-    s += "</svg>";
-    return s;
+    var opens = closes.map(function (v, i) { return i ? closes[i - 1] : v; });
+    var highs = closes.map(function (v, i) { return Math.max(opens[i], v) + 0.4 + rnd(i, 1) * 2.6; });
+    var lows = closes.map(function (v, i) { return Math.min(opens[i], v) - 0.4 - rnd(i, 2) * 2.6; });
+    return {
+      closes: closes, opens: opens, highs: highs, lows: lows,
+      sma10: ma(all, 10).slice(start),
+      sma20: ma(all, 20).slice(start),
+      sma50: ma(all, 50).slice(start),
+      sma200: ma(all, 200).slice(start),
+      last: recent[recent.length - 1],
+      prev: recent[recent.length - 2]
+    };
   }
-  function series52(seed) {
-    var WARM = 60, k = seed || 0;
-    var legs = [[3,5],[0,2],[9,5],[2,3],[18,7],[8,4],[28,7],[13,4],[34,3],[20,2],[-12,4],[-4,2],[16,2],[12,2]];
-    var warm = [];
-    for (var i = 0; i < WARM; i++) warm.push(-6 + (6 * i) / (WARM - 1) + Math.sin(i * 0.35 + k) * 0.5);
-    var px = warm[WARM - 1], raw = [];
-    legs.forEach(function (lg) { var t = lg[0] + k * 2, n = lg[1]; for (var j = 0; j < n; j++) { px += (t - px) / (n - j); raw.push(px + Math.sin(raw.length * 0.9 + k) * 0.5); } });
-    var all = warm.concat(raw);
-    var closes = all.slice(WARM);
-    var z = closes[0];
-    closes = closes.map(function (v) { return v - z; });
-    function ma(w) { return all.map(function (_, i) { if (i < w - 1) return null; var s = 0; for (var j = i - w + 1; j <= i; j++) s += all[j]; return s / w - z; }).slice(WARM); }
-    return { closes: closes, sma20: ma(20), sma50: ma(50) };
+
+  /* ---- shared window renderer (exact from 21-sma-dashboard) ---- */
+  function windowChart(s, o) {
+    var W = o.W, H = o.H, L = o.L, R = o.R, T = o.T, B = o.B;
+    var closes = s.closes, opens = s.opens, highs = s.highs, lows = s.lows;
+    var a10 = s.sma10, a20 = s.sma20, a50 = s.sma50, a200 = s.sma200;
+    var lo = Math.min.apply(null, closes.concat(lows, a200.filter(Boolean), a50.filter(Boolean))) - 1;
+    var hi = Math.max.apply(null, closes.concat(highs, a20.filter(Boolean), a10.filter(Boolean))) + 1;
+    var px = function (i) { return L + (i / (closes.length - 1)) * (W - L - R); };
+    var py = function (v) { return T + ((hi - v) / (hi - lo)) * (H - T - B); };
+    var lnRange = function (arr, from, to) {
+      var pts = [];
+      for (var i = from; i <= to; i++) {
+        if (arr[i] == null) continue;
+        pts.push((pts.length ? "L" : "M") + px(i).toFixed(1) + "," + py(arr[i]).toFixed(1));
+      }
+      return pts.join(" ");
+    };
+    var cutoff = o.cutoff == null ? closes.length - 1 : Math.min(o.cutoff, closes.length - 1);
+    var s2 = '<svg viewBox="0 0 ' + W + " " + H + '" class="sma-svg" role="img" aria-label="52-week window">';
+    if (o.grid) {
+      [hi, (hi + lo) / 2, lo].forEach(function (v) {
+        s2 += '<line class="grid-line" x1="' + L + '" y1="' + py(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + py(v).toFixed(1) + '"/>';
+      });
+    }
+    for (var wi = 0; wi < closes.length; wi++) {
+      s2 += '<line class="l-week" x1="' + px(wi).toFixed(1) + '" y1="' + T + '" x2="' + px(wi).toFixed(1) + '" y2="' + (H - B) + '"/>';
+    }
+    if (typeof o.windowStart === "number") {
+      var wx0 = px(o.windowStart).toFixed(1), wx1 = px(closes.length - 1).toFixed(1);
+      s2 += '<rect class="l-window" x="' + wx0 + '" y="' + T + '" width="' + (wx1 - wx0).toFixed(1) + '" height="' + (H - T - B) + '"/>';
+    }
+    var bw = (W - L - R) / closes.length * 0.6;
+    closes.forEach(function (v, i) {
+      var open = opens[i], close = v;
+      var up = close >= open;
+      var cls = up ? "l-bars" : "l-bars down";
+      var wick = up ? "l-wick" : "l-wick down";
+      var fut = i > cutoff ? " future" : "";
+      var cx = px(i).toFixed(1);
+      s2 += '<line class="' + wick + fut + '" x1="' + cx + '" y1="' + py(highs[i]).toFixed(1) + '" x2="' + cx + '" y2="' + py(lows[i]).toFixed(1) + '"/>';
+      var y0 = py(Math.max(open, close)), y1 = py(Math.min(open, close));
+      s2 += '<rect class="' + cls + fut + '" x="' + (px(i) - bw / 2).toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, y1 - y0).toFixed(1) + '" opacity=".85"/>';
+    });
+    function ma(cls, arr) {
+      s2 += '<path class="' + cls + '" d="' + lnRange(arr, 0, cutoff) + '"/>';
+      if (cutoff < closes.length - 1) {
+        s2 += '<path class="' + cls + ' future" d="' + lnRange(arr, cutoff, closes.length - 1) + '"/>';
+      }
+    }
+    ma("l-sma200", a200);
+    ma("l-sma50", a50);
+    ma("l-sma20", a20);
+    ma("l-sma10", a10);
+    if (typeof o.current === "number" || typeof o.entry === "number") {
+      var curY = null, entY = null;
+      if (typeof o.current === "number") {
+        curY = py(o.current);
+        s2 += '<line class="l-current" x1="' + L + '" y1="' + curY.toFixed(1) + '" x2="' + (W - R) + '" y2="' + curY.toFixed(1) + '"/>';
+      }
+      if (typeof o.entry === "number") {
+        entY = py(o.entry);
+        s2 += '<line class="l-entry" x1="' + L + '" y1="' + entY.toFixed(1) + '" x2="' + (W - R) + '" y2="' + entY.toFixed(1) + '"/>';
+      }
+      if (curY != null && entY != null) {
+        var higherIsCurrent = o.current >= o.entry;
+        var curLabelY = higherIsCurrent ? curY - 3 : curY + 8;
+        var entLabelY = higherIsCurrent ? entY + 8 : entY - 3;
+        s2 += '<text class="l-current-label" x="' + (L - 3) + '" y="' + curLabelY.toFixed(1) + '" text-anchor="end">' + o.current.toFixed(2) + '</text>';
+        s2 += '<text class="l-entry-label" x="' + (L - 3) + '" y="' + entLabelY.toFixed(1) + '" text-anchor="end">' + o.entry.toFixed(2) + '</text>';
+      }
+    }
+    if (typeof o.windowStart === "number") {
+      var sx = px(o.windowStart).toFixed(1);
+      s2 += '<line class="l-start" x1="' + sx + '" y1="' + T + '" x2="' + sx + '" y2="' + (H - B) + '"/>';
+    }
+    if (typeof o.triggerIdx === "number") {
+      var tx = px(o.triggerIdx).toFixed(1);
+      s2 += '<line class="l-trigger" x1="' + tx + '" y1="' + T + '" x2="' + tx + '" y2="' + (H - B) + '"/>';
+      var ax = px(o.triggerIdx);
+      s2 += '<path class="l-entry-arrow" d="M ' + (ax - 4).toFixed(1) + ' ' + (T + 1) + ' L ' + (ax + 4).toFixed(1) + ' ' + (T + 1) + ' L ' + ax.toFixed(1) + ' ' + (T + 7) + ' Z"/>';
+    }
+    if (typeof o.todayIdx === "number") {
+      var dx = px(o.todayIdx).toFixed(1);
+      s2 += '<line class="l-today" x1="' + dx + '" y1="' + T + '" x2="' + dx + '" y2="' + (H - B) + '"/>';
+    }
+    s2 += "</svg>";
+    return s2;
   }
-  function caseSlice(n, seed) { var s = series52(seed || 0); return { observed: s.closes.slice(0, n), sma20: s.sma20.slice(0, n), sma50: s.sma50.slice(0, n) }; }
 
-  /* ==== fixtures (illustrative) ==== */
-  var live = caseSlice(52, 0);
-  live.triggerIdx = 14;
-  live.subphases = [{ at: 14, len: 3, label: "RE_TEST" }];
+  function matchWindow(lib, stock) {
+    var weeks = lib.weeks;
+    var stockTrigger = stock && stock.triggerIdx != null ? stock.triggerIdx : null;
+    var progress = stockTrigger != null ? (51 - stockTrigger) : 0;
+    var cutoff = Math.min(weeks - 1, lib.triggerIdx + progress);
+    var startIdx = 51 - cutoff;
+    return { weeks: weeks, cutoff: cutoff, startIdx: startIdx };
+  }
 
+  function chartSVG(s, stock, m) {
+    var entry = stock.state === "intrade" && stock.triggerIdx != null
+      ? s.closes[stock.triggerIdx]
+      : s.sma20[s.sma20.length - 1];
+    return windowChart(s, {
+      W: 620, H: 190, L: 42, R: 12, T: 12, B: 20, grid: true,
+      todayIdx: s.closes.length - 1,
+      triggerIdx: stock && stock.triggerIdx != null ? stock.triggerIdx : null,
+      windowStart: m.startIdx,
+      current: s.last,
+      entry: entry
+    });
+  }
+
+  var RIGHT_FRAMES = 26;
+  function miniSVG(lib, stock, m) {
+    var full = series(lib.seed);
+    var weeks = lib.weeks;
+    var start = full.closes.length - weeks;
+    function tail(arr) { return arr.slice(start); }
+    var closes = tail(full.closes), opens = tail(full.opens);
+    var highs = tail(full.highs), lows = tail(full.lows);
+    var a10 = tail(full.sma10), a20 = tail(full.sma20);
+    var a50 = tail(full.sma50), a200 = tail(full.sma200);
+    var extra = RIGHT_FRAMES - closes.length;
+    for (var i = 0; i < extra; i++) {
+      var prev = closes[closes.length - 1];
+      var drift = Math.sin(lib.seed * 5 + i * 1.3) * 0.35;
+      var close = prev + drift, open = prev;
+      var wick = 0.4 + Math.abs(Math.sin(lib.seed * 7 + i * 2.1)) * 1.8;
+      closes.push(close); opens.push(open);
+      highs.push(Math.max(open, close) + wick); lows.push(Math.min(open, close) - wick);
+      a10.push(a10[a10.length - 1] + drift * 0.5);
+      a20.push(a20[a20.length - 1] + drift * 0.5);
+      a50.push(a50[a50.length - 1] + drift * 0.5);
+      a200.push(a200[a200.length - 1] + drift * 0.5);
+    }
+    var s = { closes: closes, opens: opens, highs: highs, lows: lows, sma10: a10, sma20: a20, sma50: a50, sma200: a200 };
+    return windowChart(s, {
+      W: 302, H: 190, L: 10, R: 15, T: 12, B: 20, grid: true, cutoff: m.cutoff
+    });
+  }
+
+  /* ---- fixtures ---- */
+  var stock = { sym: "NVDA", name: "NVIDIA Corporation", state: "trig", stateLabel: "TRIGGERED", triggerIdx: 48, seed: 0.0 };
   var LIB = [
-    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS", path: "RE_TEST_DROP" },
-    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.87, outcome: "SUCCESS", path: "CLEAN_DROP" },
-    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.83, outcome: "SUCCESS", path: "GRIND_THEN_DROP" },
-    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.80, outcome: "EXTENDED", path: "SLOW_GRIND" },
-    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS", path: "RE_TEST_DROP" },
-    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.75, outcome: "SUCCESS", path: "CLEAN_DROP" },
-    { id: "C-0190", sym: "TEAM", date: "2025-06", score: 0.72, outcome: "SUCCESS", path: "GRIND_THEN_DROP" },
-    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.69, outcome: "EXTENDED", path: "SLOW_GRIND" },
-    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", path: "RE_TEST_DROP" },
-    { id: "C-0082", sym: "WDAY", date: "2024-09", score: 0.63, outcome: "SUCCESS", path: "CLEAN_DROP" }
+    { id: "C-0143", sym: "CRWD", date: "2025-03", score: 0.91, outcome: "SUCCESS", seed: 11.1, weeks: 16, triggerIdx: 5 },
+    { id: "C-0211", sym: "NET",  date: "2025-08", score: 0.87, outcome: "SUCCESS", seed: 12.4, weeks: 18, triggerIdx: 6 },
+    { id: "C-0067", sym: "MDB",  date: "2024-06", score: 0.83, outcome: "FAIL",    seed: 13.7, weeks: 20, triggerIdx: 7 },
+    { id: "C-0098", sym: "ZS",   date: "2024-11", score: 0.80, outcome: "SUCCESS", seed: 14.9, weeks: 12, triggerIdx: 4 },
+    { id: "C-0176", sym: "DDOG", date: "2025-05", score: 0.78, outcome: "SUCCESS", seed: 16.2, weeks: 14, triggerIdx: 5 },
+    { id: "C-0124", sym: "PANW", date: "2025-01", score: 0.72, outcome: "FAIL",    seed: 17.5, weeks: 19, triggerIdx: 6 },
+    { id: "C-0031", sym: "SNOW", date: "2024-02", score: 0.69, outcome: "SUCCESS", seed: 18.8, weeks: 12, triggerIdx: 4 },
+    { id: "C-0253", sym: "HUBS", date: "2025-10", score: 0.66, outcome: "SUCCESS", seed: 20.1, weeks: 15, triggerIdx: 5 },
+    { id: "C-0082", sym: "WDAY", date: "2024-09", score: 0.63, outcome: "SUCCESS", seed: 21.4, weeks: 13, triggerIdx: 5 },
+    { id: "C-0190", sym: "TEAM", date: "2025-06", score: 0.60, outcome: "SUCCESS", seed: 22.7, weeks: 17, triggerIdx: 6 }
   ];
-  // each library case: a 52-week observed window + dashed ghost future tail (forecast aid only)
-  LIB.forEach(function (c, k) {
-    var n = 30 + (k % 3) * 4;
-    var s = caseSlice(n, k * 0.9);
-    c.observed = s.observed; c.sma20 = s.sma20; c.sma50 = s.sma50;
-    var start = c.observed[c.observed.length - 1];
-    c.future = [1, 2, 3, 4, 5, 6].map(function (i) { return start + (c.outcome === "SUCCESS" ? -2.2 : 1.8) * i * 0.6 + Math.sin(i + k) * 1.2; });
-  });
-  LIB.sort(function (a, b) { return b.score - a.score; });   // most similar first
 
-  /* ==== render ==== */
-  var last = live.observed[live.observed.length - 1];
-  var forecast = [];
-  for (var f = 1; f <= 12; f++) forecast.push(last + (-0.7) * f);
-  document.getElementById("live").innerHTML = frame({ observed: live.observed, sma20: live.sma20, sma50: live.sma50, triggerIdx: live.triggerIdx, subphases: live.subphases, future: forecast, forecast: true, total: 64 });
+  /* ---- render ---- */
+  var s = series(stock.seed);
+  var topM = matchWindow(LIB[0], stock);
+  document.getElementById("live").innerHTML = chartSVG(s, stock, topM);
 
+  var entry = stock.state === "intrade" ? s.closes[stock.triggerIdx] : s.sma20[s.sma20.length - 1];
   var info = [
     { k: "Time to SMA50", v: "6w", sub: "median · IQR 4–9w" },
     { k: "Expected holding", v: "~6 weeks", sub: "from matched cases" },
-    { k: "Take-profit zone", v: "SMA50", sub: "≈ −15% vs week 0" },
-    { k: "Entry", v: "+14%", sub: "trigger-week close" },
+    { k: "Take-profit zone", v: "SMA50", sub: "target level" },
+    { k: "Entry", v: entry.toFixed(2), sub: "SMA20 hurdle" },
+    { k: "Current", v: s.last.toFixed(2), sub: "latest close" },
     { k: "Stop (MAE)", v: "−8%", sub: "matched-case MAE" },
     { k: "Expected R", v: "+1.8R", sub: "similarity-weighted" },
     { k: "Confidence", v: "MID", sub: "match count + dispersion" },
     { k: "Match confidence", v: "0.91", sub: "top-1 − top-2 = 0.04" },
     { k: "Top-10 success", v: "8 / 10", sub: "SUCCESS outcomes" },
     { k: "Heat", v: "1.0%", sub: "NAV per-signal" },
-    { k: "Next earnings", v: "2026-12-18", sub: "in 16 days", warn: true },
-    { k: "R-multiple", v: "+1.2–2.4R", sub: "IQR distribution" }
+    { k: "Next earnings", v: "2026-12-18", sub: "in 16 days", warn: true }
   ];
   document.getElementById("info").innerHTML = info.map(function (t) {
     return '<div class="stat' + (t.warn ? " warn" : "") + '"><div class="k">' + t.k + '</div><div class="v">' + t.v + '</div><div class="sub">' + t.sub + '</div></div>';
@@ -309,10 +398,11 @@
   document.getElementById("flags").innerHTML = '<span class="flag">EARNINGS_NEAR</span><span class="flag">RE_TEST sub-phase</span>';
 
   document.getElementById("ghosts").innerHTML = LIB.map(function (c) {
+    var m = matchWindow(c, stock);
     return '<div class="ghostcard">' +
       '<div class="g-head"><span class="g-id">' + c.id + ' · ' + c.sym + '</span><span class="g-score">' + c.score.toFixed(2) + '</span></div>' +
-      '<div class="chart">' + frame({ observed: c.observed, sma20: c.sma20, sma50: c.sma50, future: c.future, zipper: true, compact: true }) + '</div>' +
-      '<div class="g-meta"><span>' + c.date + ' · ' + c.path.replace(/_/g, " ") + '</span><span class="' + (c.outcome === "SUCCESS" ? "ok" : "bad") + '">' + c.outcome + '</span></div>' +
+      '<div class="chart">' + miniSVG(c, stock, m) + '</div>' +
+      '<div class="g-meta"><span>' + c.date + ' · ' + c.weeks + 'w</span><span class="' + (c.outcome === "SUCCESS" ? "ok" : "bad") + '">' + c.outcome + '</span></div>' +
       '</div>';
   }).join("");
 })();
