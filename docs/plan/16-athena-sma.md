@@ -2422,3 +2422,88 @@ renderer with **four Finviz MAs** (SMA10/20/50/200) over weekly OHLC candles. Th
 the 52-week hero (today/trigger/matched window/current/entry lines); each Top-10 card is a
 `miniSVG` case slice with greyed future frames. The forecast is now canvas 21's **greyed future**
 frames, not a dashed line.
+
+---
+
+## 34. Iris → SMA Dashboard (real data) — implementation contract (2026-12-04, `C-20261204-1`)
+
+**Status: CONSOLIDATED, NOT APPROVED.** Written doc-first, per the standing rule (update the
+doc → get confirmation → then implement). This section fixes the concrete scope of replacing
+the live Iris page with the real-data SMA Dashboard. It does **not** itself authorise code;
+implementation begins only after operator confirmation of this contract.
+
+### 34.1 Operator intent (verbatim intent, not quoted text)
+
+> "Can we start building it then?" → **Wire Iris → the dashboards** (canvas 21 + 22), using
+> **real engine data**, and **replace the existing Iris page outright**.
+
+Three decisions were collected and are binding below:
+1. Scope = wire Iris to the SMA Dashboard + stock detail (production change).
+2. Data = **real engine data** (weekly bars + universe + computed MAs), not the mock fixtures.
+3. Iris fate = **replace the existing Iris page outright** (graph / guardian band / regime card
+   / draft rail are superseded by the SMA dashboard).
+
+### 34.2 What "real data" means — grounded in the code as it exists today
+
+- `market_bars` (schema `002_paper.sql`) already holds `(symbol, ts, open/high/low/close,
+  volume, source)` with `UNIQUE (symbol, ts, source)`. `ib-daily` rows are flowing.
+- **No `ib-weekly` rows exist** and there is **no Case library / similarity / forecast**. Those
+  are S1/S2 scope and are **not** delivered by this contract's first implementation batch.
+- §22 R1 already fixes weekly persistence: write `source='ib-weekly'`, `ts` = Monday 00:00 UTC
+  (§3.1 key). §22 R9 already computes `sma20`/`sma50`/`sma20_slope3w` in `sma_universe_verdicts`.
+- The current Iris is `pages._iris_page` → `iris_view.snapshot()` / `render_graph()` /
+  `render_guardian_band()` + a `guardian_regime` card + `render_draft_rail()`.
+
+### 34.3 Boundary change — one deliberate escalation over §22
+
+§22.3 froze S1 with "no Iris nodes, no new routes". This contract **escalates that one clause**:
+S1 now may render a **read-only SMA dashboard** on the existing `/iris` route, because the
+operator has ordered Iris to become the dashboard. Everything else in §22.3 stays frozen —
+notably **no `sma_cases` / similarity / forecast / signals / TradeRequests**, and **no S5
+settings/risk fields**.
+
+### 34.4 Scope of the first implementation batch (S1+D)
+
+1. **Weekly-bar persistence** (§22 R1/R2/R3): write `ib-weekly` rows (TRADES + ADJUSTED_LAST
+   scaling), reuse `market_bars`, no schema change for bars.
+2. **Universe + verdicts** (§22 R8/R9): `sma_universe.py` frozen tiers; one new table
+   `sma_universe_verdicts`; compute `sma20`/`sma50` (and `sma20_slope3w`) per active symbol.
+3. **Dashboard route = `/iris`**. Replace `_iris_page` with an SMA-dashboard renderer that
+   reads real `market_bars` (`ib-weekly`) + `sma_universe_verdicts`, computes the four MAs
+   (SMA10/20/50/200) over the trailing 52 weeks, and emits the canvas-21 layout (one row per
+   monitored symbol, 2fr/1fr, Finviz MA colours, CN 涨红/跌绿 candles, per-week grid, today /
+   trigger / matched-window / current-price / entry-price lines). **No static fixtures.**
+4. **Stock detail (canvas 22)** — click a symbol → a read-only case detail rendering the same
+   52-week real window + the info stat grid. Similarity / Top-10 / forecast stay **honest
+   empty** (`insufficient_library` / `no_data`) until S2+ lands them (they are **not** faked).
+5. **Retire the old Iris** content honestly: the graph / guardian band / regime card / draft
+   rail are removed from `/iris` (replaced by the dashboard). Their underlying data reads are
+   **not** deleted from the codebase unless a later phase owns that; the ledger records the
+   removal as a UI surface change, not a data-path deletion.
+
+### 34.5 Explicitly NOT in this batch
+
+No similarity engine, no `sma_cases`/`sma_case_frames`/`sma_matches` tables, no forecast, no
+ghost futures, no signals, no TradeRequests, no orders, no S5 settings/risk fields, no orders
+without approval, no engine/7799 restart side effect (§14.3), no change to `news` canonical
+read model, no change to drafts/approvals/orders/account isolation.
+
+### 34.6 Delivery mechanics
+
+Independent batches, each **contract → implementation → verification → independent
+commit/rollback**: (a) weekly-bar pull + verdicts (S1 data layer), (b) `/iris` route swap +
+dashboard renderer, (c) click-in stock detail. Dry-run → backup → persist (§22 R10) before any
+write. New table numbered `058+` at implementation time (no pre-allocation).
+
+### 34.7 Rollback
+
+Each batch reverts independently. Reverting the route swap restores `_iris_page` verbatim.
+No data deletion; `market_bars` rows are additive and inert to existing rails.
+
+### 34.8 Verification
+
+`check-changelog.mjs` closure; full pytest suite green with an honest count delta; headless DOM
+on the `/iris` route asserts real symbols (from `sma_universe_verdicts`), 52 real bars, four
+MAs, and zero mock-fixture leakage; `git diff --check`; ledger + memory per batch.
+
+`C-20261204-1` pending operator confirmation.
