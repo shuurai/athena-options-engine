@@ -12,6 +12,7 @@ from athena_exec.accounts import active_accounts, stamp_legacy_accounts, trading
 from athena_exec.session import refresh_display_rates
 from athena_exec.ops import consume_restart
 from athena_orchestrator.backfill import start_history_backfill
+from athena_orchestrator.sma_weekly_backfill import start_sma_weekly_backfill as start_sma_weekly_backfill
 from athena_orchestrator.console import start_console_server
 from athena_orchestrator.control import allowlist_from_env, start_control_server
 from athena_orchestrator.guardian_nag import (
@@ -131,6 +132,7 @@ async def run_loop() -> None:
     threading.Thread(target=console.serve_forever, daemon=True).start()
     log.info("console_port=%s", console_port)
     start_history_backfill(database_url)
+    start_sma_weekly_backfill(database_url)
     from athena_exec.order_watch import start_order_watch
 
     start_order_watch(database_url)
