@@ -344,31 +344,20 @@ class TestEnglishConsistentUI(unittest.TestCase):
         self.assertNotIn("guard-history", body)
 
     def test_iris_fixed_copy_is_english_and_consistent(self):
-        found = {
-            "trade_day": date(2026, 11, 24), "run": "C", "label": "insufficient_data",
-            "close_bias": "insufficient_data", "evidence": {},
-            "inputs": {"vix_slope": "flat", "vix_hits": 1},
-            "created_at": datetime(2026, 11, 24, 17, 30, tzinfo=UTC), "is_real": False,
-        }
+        # §34 (C-20261204-1): /iris now renders the SMA dashboard, not the regime
+        # card. The regime card (VIX dimensions, term structure) is covered by its
+        # own renderer tests below; here we assert the dashboard is English + static.
         with (
             patch.object(pages, "load_active", return_value=standard_payload()),
             patch.object(pages, "_position_rows", return_value=[]),
             patch.object(pages, "_pending_drafts", return_value=[]),
-            patch.object(gr, "latest_label", return_value=found),
+            patch.object(gr, "latest_label", return_value=None),
         ):
             body = pages._iris_page(_RecordingConn(), "U1", {})["body"]
         self.assertIsNone(CJK.search(body))
-        self.assertIn("Midday Regime · Run C", body)
-        self.assertIn("VIX dimensions known 1/3", body)
-        self.assertNotIn("VIX hits", body)
-        self.assertIn("VIX slope", body)
-        self.assertIn("Term structure", body)
-        self.assertIn("Single-name IV", body)
-        self.assertIn("VIX history syncs at engine start", body)
-        self.assertIn('<table class="data">', body)
-        self.assertIn('<p class="slot-note">', body)
-        self.assertNotIn("guard-history", body)
-        self.assertEqual(body.count("Midday Regime"), 1)
+        self.assertIn('class="sma-dashboard"', body)
+        self.assertNotIn("Midday Regime", body)
+        self.assertNotIn("VIX dimensions known", body)
 
     def test_tier_labels_and_regime_line_are_english(self):
         self.assertEqual([meta[0] for _tier, meta in gv._TIER_META.items()],

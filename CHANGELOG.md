@@ -194,3 +194,5 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-03 | Replace stock detail diagrams with the dashboard 4-MA Finviz charts | [C-20261203-2](logs/2026-12-03.md#c-20261203-2) |
 | 2026-12-04 | Write Iris-to-SMA-dashboard real-data implementation contract | [C-20261204-1](logs/2026-12-04.md#c-20261204-1) |
 | 2026-12-04 | Implement S1 data layer: weekly bars, universe tiers, verdicts | [C-20261204-2](logs/2026-12-04.md#c-20261204-2) |
+| 2026-12-04 | Audit historical-bar backfill and flag missing SMA weekly path | [C-20261204-3](logs/2026-12-04.md#c-20261204-3) |
+| 2026-12-04 | Swap Iris to the real-data SMA dashboard (52w window, 4 Finviz MAs) | [C-20261204-4](logs/2026-12-04.md#c-20261204-4) |

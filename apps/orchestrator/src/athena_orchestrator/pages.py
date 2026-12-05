@@ -1384,36 +1384,14 @@ def _position_heatmap(rows: list[dict], intents: dict[str, str]) -> str:
 def _iris_page(conn, account: str, query: dict) -> dict:
     if not account:
         return _html("Iris", "No account is configured.", '<div class="card"><p>No account is configured.</p></div>', [])
-    settings = load_active(conn, account)
-    # S0d: the advisor evidence card retired with the advisor config. The graph,
-    # guardian band, regime card and draft rail are the whole page.
-    # R7 (D69): a sibling card, never a third column. Read-only observation.
-    from athena_orchestrator.guardian_regime import render_card as _regime_card
-    from athena_orchestrator import iris_view
+    # §34 (C-20261204-1): Iris is replaced outright by the real-data SMA dashboard.
+    from athena_orchestrator.sma_dashboard import render_sma_dashboard
 
-    regime = _regime_card(conn, account)
-    snap = iris_view.snapshot(conn, account, settings)
-    header = iris_view.render_header(snap)
-    graph = iris_view.render_graph(snap)
-    guardian = iris_view.render_guardian_band(snap)
-    rail = iris_view.render_draft_rail(_pending_drafts(conn, account))
-    body = (
-        '<div class="iris-page">'
-        f"{header}"
-        '<div class="iris-grid">'
-        '<div class="iris-main">'
-        f"{graph}"
-        f"{guardian}"
-        f"{regime}"
-        "</div>"
-        f"{rail}"
-        "</div>"
-        "</div>"
-    )
-    chips = [("info", "EVENTS P2")]
+    body = render_sma_dashboard(conn)
+    chips = [("info", "SMA DASHBOARD")]
     return _html(
         "Iris",
-        "Athena's eyes. Follow inputs through factors and risk boundaries into the one existing draft queue. Connectors move only on real run events.",
+        "SMA monitoring board — one row per monitored symbol, 52-week window with SMA10/20/50/200.",
         body,
         chips,
     )

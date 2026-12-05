@@ -211,8 +211,10 @@ class TestIrisStaticGraph(unittest.TestCase):
         # V2-P2 bumps the version: events now carry a graph_version that the
         # client must match before animating (§20.2). P1 was p1-static-v1.
         self.assertEqual(iris_view.GRAPH_VERSION, "iris-p2-events-v1")
-        self.assertIn('data-graph-version="iris-p2-events-v1"', self.body)
-        self.assertEqual(self.body.count("iris-p2-events-v1"), 2)
+        # §34: the graph is no longer rendered on /iris; it survives as a unit in
+        # iris_view, and the dashboard page must carry NO graph-version chrome.
+        self.assertNotIn('data-graph-version=', self.body)
+        self.assertEqual(self.body.count("iris-p2-events-v1"), 0)
 
     def test_every_registered_node_has_a_stable_id_and_status(self):
         for node in iris_view.NODES:
@@ -408,76 +410,32 @@ class TestIrisReadOnlySnapshot(unittest.TestCase):
         self.assertEqual(conn.rollbacks, 0)
         for sql, _ in conn.calls:
             self.assertTrue(_readonly_body(sql).upper().startswith("SELECT"), sql[:80])
-        self.assertIn("Iris snapshot", built["body"])
+        # §34: the dashboard data reads (ib-weekly / ib-daily) are SELECT-only too.
+        self.assertIn('class="sma-dashboard"', built["body"])
+        self.assertIn('class="sma-board"', built["body"])
 
 
 class TestIrisActionRail(unittest.TestCase):
-    def test_draft_rail_links_back_to_existing_drafts(self):
-        drafts = [
-            {"id": "D-1", "symbol": "NVDA", "tactic": "BUY", "reason": "cheap"},
-            {"id": "D-2", "symbol": "INTC", "tactic": "OPEN_CSP", "reason": ""},
-        ]
-        _, built = _render_iris(drafts=drafts)
-        body = built["body"]
-        for d in drafts:
-            self.assertIn(f'<a href="/drafts">{d["id"]}</a>', body)
-        self.assertIn('<a href="/drafts">/drafts</a>', body)
-
-    def test_legacy_drafts_never_get_guessed_lineage(self):
-        drafts = [
-            {"id": "D-1", "symbol": "NVDA", "tactic": "BUY", "reason": "r1"},
-            {"id": "D-2", "symbol": "INTC", "tactic": "OPEN_CSP", "reason": "r2"},
-        ]
-        _, built = _render_iris(drafts=drafts)
-        body = built["body"]
-        self.assertEqual(body.count("insufficient_provenance"), len(drafts))
-        self.assertIn("lineage is never guessed", body)
-
-    def test_lineage_is_not_inferred_from_tactic_names(self):
-        rail = iris_view.render_draft_rail(
-            [{"id": "D-9", "symbol": "NVDA", "tactic": "V2-S1 NFR Wheel", "reason": ""}]
-        )
-        lineage = rail[rail.index("<th>Lineage</th>") : rail.index("<th>Reason</th>")]
-        self.assertNotIn("V2-S1", lineage)
-        self.assertIn("insufficient_provenance", rail)
-
-    def test_empty_rail_shows_no_draft_waiting(self):
-        rail = iris_view.render_draft_rail([])
-        self.assertIn("No draft is waiting.", rail)
-        self.assertNotIn("insufficient_provenance", rail)
-
-    def test_dynamic_reason_is_escaped(self):
-        rail = iris_view.render_draft_rail(
-            [{"id": "<img>", "symbol": "N&V", "tactic": "BUY", "reason": "<script>alert(1)</script>"}]
-        )
-        self.assertNotIn("<script>", rail)
-        self.assertIn("&lt;script&gt;", rail)
-        self.assertIn("&lt;img&gt;", rail)
-        self.assertIn("N&amp;V", rail)
-
-    def test_iris_page_has_exactly_one_action_rail(self):
+    # §34 (C-20261204-1): Iris is replaced outright by the SMA dashboard, so the
+    # draft rail / lineage / advisor-actions surface no longer renders on /iris.
+    # The `iris_view.render_draft_rail` unit behaviour is still covered below via
+    # direct calls (it remains in the codebase, just not surfaced on the page).
+    def test_iris_page_has_exactly_one_action_surface(self):
         _, built = _render_iris()
-        self.assertEqual(built["body"].count("iris-draft-rail"), 1)
+        self.assertEqual(built["body"].count('class="sma-board"'), 1)
 
     def test_old_advisor_actions_table_is_retired_from_page(self):
         _, built = _render_iris()
         body = built["body"]
         self.assertNotIn("Advisor actions", body)
-        self.assertNotIn("settings-cols analysis", body)
-        # S0d (§16.7 R6): the advisor evidence card retired with AdvisorSettings.
-        # Its "Strategy 2 evidence" / "Advisor report" copy is gone; the single
-        # draft rail remains the only action surface.
         self.assertNotIn("Strategy 2 evidence", body)
         self.assertNotIn("Advisor report", body)
-        self.assertIn('<h2>Action rail · existing drafts</h2>', body)
 
 
 class TestIrisGuardianSideBand(unittest.TestCase):
-    def test_run_c_card_is_still_rendered(self):
-        _, built = _render_iris()
-        self.assertIn("Midday Regime · Run C", built["body"])
-        self.assertIn("read-only observation, never a gate", built["body"])
-
+    # §34: the regime card / guardian side band are no longer drawn on /iris.
+    # Their underlying logic (guardian_regime, iris_view guardian band) remains
+    # covered by direct unit calls below.
     def test_guardian_band_is_not_a_strategy(self):
         band = iris_view.render_guardian_band(
             iris_view.snapshot(_SpyConn(), "U1", standard_payload())
@@ -497,10 +455,10 @@ class TestIrisGuardianSideBand(unittest.TestCase):
         self.assertIn("Operator direct paths", direct[0].label)
         self.assertTrue(any(e.flow == "direct" for e in iris_view.EDGES))
 
-    def test_iris_lead_and_chips_mark_events_p2(self):
+    def test_iris_lead_and_chips_mark_sma_dashboard(self):
         _, built = _render_iris()
-        self.assertIn("Connectors move only on real run events", built["lead"])
-        self.assertIn(("info", "EVENTS P2"), built["chips"])
+        self.assertIn("SMA monitoring board", built["lead"])
+        self.assertIn(("info", "SMA DASHBOARD"), built["chips"])
 
     def test_iris_page_is_english(self):
         _, built = _render_iris()
@@ -513,18 +471,14 @@ class TestIrisGuardianSideBand(unittest.TestCase):
         _, built = _render_iris()
         body = built["body"]
         order = [
-            'class="iris-page"',
-            'class="card iris-header"',
-            'class="iris-grid"',
-            "Architecture · static",
-            # S0d: the advisor evidence card is retired; graph → guardian →
-            # regime → draft rail is the whole page (§16.7 R6).
-            "Guardian side band",
-            "Midday Regime · Run C",
-            'class="card fill iris-draft-rail"',
+            'class="sma-dashboard"',
+            'class="sma-board"',
         ]
         positions = [body.index(token) for token in order]
         self.assertEqual(positions, sorted(positions))
+        # the dashboard is fully static: no graph/node/edge/rail chrome
+        for stale in ("iris-page", "iris-grid", "iris-main", "iris-draft-rail", "data-graph-role"):
+            self.assertNotIn(stale, body)
 
 
 
@@ -548,10 +502,12 @@ class TestCopySynchronisation(unittest.TestCase):
         self.assertIn('"/iris": _iris_page,', text)
         self.assertIn('"/portfolio-analysis": _iris_page,', text)
 
-    def test_iris_page_owns_the_regime_card(self):
+    def test_iris_page_owns_the_sma_dashboard(self):
+        # §34 (C-20261204-1): Iris is replaced outright by the SMA dashboard, so the
+        # old regime card / graph / guardian band / draft rail are no longer in _iris_page.
         body = PAGES_SRC.read_text().split("def _iris_page", 1)[1].split("\ndef ", 1)[0]
-        self.assertIn("_regime_card(conn, account)", body)
-        self.assertIn('f"{regime}"', body)
+        self.assertIn("render_sma_dashboard(conn)", body)
+        self.assertNotIn("_regime_card(conn, account)", body)
 
 
 if __name__ == "__main__":

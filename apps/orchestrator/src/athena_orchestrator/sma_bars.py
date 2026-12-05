@@ -83,7 +83,7 @@ def load_ib_weekly(
 
     Returns ``(week_start_iso, open, high, low, close, volume)`` tuples.
     """
-    conn.execute(
+    rows = conn.execute(
         """
         SELECT ts::date, open, high, low, close, volume
         FROM market_bars
@@ -92,8 +92,7 @@ def load_ib_weekly(
         LIMIT %s
         """,
         (symbol.upper(), limit),
-    )
-    rows = conn.fetchall()
+    ).fetchall()
     rows.reverse()
     return [
         (row[0].isoformat(), Decimal(row[1]), Decimal(row[2]), Decimal(row[3]), Decimal(row[4]), Decimal(row[5]))

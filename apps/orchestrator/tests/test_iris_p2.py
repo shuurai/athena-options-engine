@@ -581,7 +581,9 @@ class TestConsoleSurface(_CleanObservers):
         self.assertIn("A connector moves only when a matching structured run event arrives", iris_src)
         self.assertIn('data-iris-live="idle"', iris_src)
         pages_src = PAGES_SRC.read_text(encoding="utf-8")
-        self.assertIn("Connectors move only on real run events", pages_src)
+        # §34 (C-20261204-1): /iris now renders the SMA dashboard; the static
+        # graph copy lives in iris_view (still present), not in pages.py's lead.
+        self.assertIn("render_sma_dashboard(conn)", pages_src)
 
 
 # ---------------------------------------------------------------------------
