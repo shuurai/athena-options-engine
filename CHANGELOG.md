@@ -193,3 +193,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-03 | Merge forecast into live case and make top-10 a 2-column grid | [C-20261203-1](logs/2026-12-03.md#c-20261203-1) |
 | 2026-12-03 | Replace stock detail diagrams with the dashboard 4-MA Finviz charts | [C-20261203-2](logs/2026-12-03.md#c-20261203-2) |
 | 2026-12-04 | Write Iris-to-SMA-dashboard real-data implementation contract | [C-20261204-1](logs/2026-12-04.md#c-20261204-1) |
+| 2026-12-04 | Implement S1 data layer: weekly bars, universe tiers, verdicts | [C-20261204-2](logs/2026-12-04.md#c-20261204-2) |

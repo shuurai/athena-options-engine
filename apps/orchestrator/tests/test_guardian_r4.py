@@ -574,11 +574,13 @@ class TestWiring(unittest.TestCase):
         folder = ROOT / "packages/store/src/athena_store/migrations"
         self.assertTrue((folder / "055_regime_labels.sql").exists())
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
+        # S1 C-20261204-1: 058 sma_universe_verdicts.
         self.assertEqual(sorted(p.name for p in folder.glob("05*.sql")),
                          ["050_cycle_progress.sql", "051_advisor_signals.sql",
                           "052_order_events.sql", "053_guardian_alerts.sql",
                           "054_guardian_runs.sql", "055_regime_labels.sql",
-                          "056_strategy_events.sql", "057_news_canonical.sql"])
+                          "056_strategy_events.sql", "057_news_canonical.sql",
+                          "058_sma_universe_verdicts.sql"])
 
     def test_no_new_settings_field(self):
         src = (ROOT / "apps/orchestrator/src/athena_orchestrator/guardian_nag.py").read_text(encoding="utf-8")

@@ -430,7 +430,8 @@ class TestDecisionRecord(unittest.TestCase):
     def test_no_schema_migration_or_streaming_vix_path_was_added(self):
         migrations = list((ROOT / "packages/store/src/athena_store/migrations").glob("0*.sql"))
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
-        self.assertEqual(len(migrations), 53)
+        # S1 C-20261204-1: 058 sma_universe_verdicts.
+        self.assertEqual(len(migrations), 54)
         for path in (
             ROOT / "apps/orchestrator/src/athena_orchestrator/backfill.py",
             ROOT / "apps/orchestrator/src/athena_orchestrator/pages.py",

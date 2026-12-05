@@ -165,7 +165,8 @@ class TestSettingsLayout(unittest.TestCase):
         # new SQL migration. The relocated D110 basket stays a declared field.
         migrations = list((ROOT / "packages/store/src/athena_store/migrations").glob("*.sql"))
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
-        self.assertEqual(len(migrations), 53)
+        # S1 C-20261204-1: 058 sma_universe_verdicts (read-time payload unaffected).
+        self.assertEqual(len(migrations), 54)
         self.assertIn("trigger_lines", SettingsPayload.model_fields)
         self.assertIn("guidance_symbols", SettingsPayload.model_fields)
         self.assertIn("symbol_markets", SettingsPayload.model_fields)

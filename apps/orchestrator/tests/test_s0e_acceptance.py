@@ -204,9 +204,10 @@ class TestLiveCycleIsStrategyFree(unittest.TestCase):
 class TestOrphanDebtRegister(unittest.TestCase):
     """§16.8 R4: no table drops, no new migration, register only."""
 
-    def test_migration_count_is_53_and_no_drop_table(self):
+    def test_migration_count_is_54_and_no_drop_table(self):
         migrations = list(MIG_DIR.glob("*.sql"))
-        self.assertEqual(len(migrations), 53)
+        # S1 C-20261204-1 added 058 sma_universe_verdicts (additive).
+        self.assertEqual(len(migrations), 54)
         for path in migrations:
             self.assertNotIn("DROP TABLE", path.read_text(encoding="utf-8").upper(), path.name)
 
