@@ -212,7 +212,7 @@ class TestDecisionRecord(unittest.TestCase):
         migrations = sorted((ROOT / "packages/store/src/athena_store/migrations").glob("*.sql"))
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
         # S1 C-20261204-1: 058 sma_universe_verdicts.
-        self.assertEqual(len(migrations), 55)
+        self.assertEqual(len(migrations), 56)
         self.assertFalse((ROOT / "packages/store/src/athena_store/migrations/056_guidance.sql").exists())
 
 

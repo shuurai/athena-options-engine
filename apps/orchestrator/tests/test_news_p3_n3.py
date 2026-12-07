@@ -334,16 +334,16 @@ class TestReaderWiring(unittest.TestCase):
 
 
 class TestNoSchemaChange(unittest.TestCase):
-    def test_no_060_migration(self):
-        # S1 (C-20261204-1) added 058; S2 (C-20261204-6) added 059. The pin
-        # advances honestly: 060* must not yet exist, migration count is now 55.
-        self.assertFalse(list(MIG_DIR.glob("060*")))
-        self.assertEqual(len(list(MIG_DIR.glob("*.sql"))), 55)
+    def test_no_061_migration(self):
+        # S1 (C-20261204-1) added 058; S2 (C-20261204-6) added 059; S3 (C-20261204-7)
+        # added 060. The pin advances honestly: 061* must not yet exist, count = 56.
+        self.assertFalse(list(MIG_DIR.glob("061*")))
+        self.assertEqual(len(list(MIG_DIR.glob("*.sql"))), 56)
 
     def test_pyproject_has_no_new_force_include(self):
         text = (ROOT / "packages/store/pyproject.toml").read_text()
-        self.assertIn('"src/athena_store/migrations/059_sma_cases.sql"', text)
-        self.assertNotIn("060_", text)
+        self.assertIn('"src/athena_store/migrations/060_sma_matches.sql"', text)
+        self.assertNotIn("061_", text)
         # news_read.py is a Python module, auto-included by hatch; no entry needed.
         self.assertNotIn("news_read.py", text)
 
