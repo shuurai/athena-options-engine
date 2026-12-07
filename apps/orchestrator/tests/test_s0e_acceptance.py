@@ -207,7 +207,7 @@ class TestOrphanDebtRegister(unittest.TestCase):
     def test_migration_count_is_54_and_no_drop_table(self):
         migrations = list(MIG_DIR.glob("*.sql"))
         # S1 C-20261204-1 added 058 sma_universe_verdicts (additive).
-        self.assertEqual(len(migrations), 54)
+        self.assertEqual(len(migrations), 55)
         for path in migrations:
             self.assertNotIn("DROP TABLE", path.read_text(encoding="utf-8").upper(), path.name)
 

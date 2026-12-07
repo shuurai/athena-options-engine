@@ -877,7 +877,7 @@ class TestD109Retirement(unittest.TestCase):
         migrations = list((ROOT / "packages/store/src/athena_store/migrations").glob("0*.sql"))
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
         # S1 C-20261204-1: 058 sma_universe_verdicts.
-        self.assertEqual(len(migrations), 54)
+        self.assertEqual(len(migrations), 55)
         self.assertTrue((ROOT / "packages/store/src/athena_store/migrations"
                          / "055_regime_labels.sql").exists())
         self.assertEqual(vixfeed.SOURCE, "ib-vix")

@@ -298,10 +298,10 @@ class TestLegacyPayloadCompatibility(unittest.TestCase):
 
     def test_seed_standard_is_migration_free(self):
         """No new SQL migration accompanies the payload migration (R1/R10).
-        S1 C-20261204-1 added 058 sma_universe_verdicts — unrelated to the payload."""
+        S1 C-20261204-1 added 058; S2 C-20261204-6 added 059 — both unrelated."""
         migrations = list(MIG_DIR.glob("*.sql"))
-        self.assertEqual(len(migrations), 54)
-        self.assertFalse(list(MIG_DIR.glob("059*")))
+        self.assertEqual(len(migrations), 55)
+        self.assertFalse(list(MIG_DIR.glob("060*")))
 
 
 class TestRiskSurfaceUntouched(unittest.TestCase):

@@ -197,3 +197,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-04 | Audit historical-bar backfill and flag missing SMA weekly path | [C-20261204-3](logs/2026-12-04.md#c-20261204-3) |
 | 2026-12-04 | Swap Iris to the real-data SMA dashboard (52w window, 4 Finviz MAs) | [C-20261204-4](logs/2026-12-04.md#c-20261204-4) |
 | 2026-12-04 | Add SMA weekly backfill deriving ib-weekly from stored ib-daily | [C-20261204-5](logs/2026-12-04.md#c-20261204-5) |
+| 2026-12-04 | Add SMA case-library parser: weekly bars to sma_cases/frames | [C-20261204-6](logs/2026-12-04.md#c-20261204-6) |

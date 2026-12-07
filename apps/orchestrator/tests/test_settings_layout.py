@@ -166,7 +166,7 @@ class TestSettingsLayout(unittest.TestCase):
         migrations = list((ROOT / "packages/store/src/athena_store/migrations").glob("*.sql"))
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
         # S1 C-20261204-1: 058 sma_universe_verdicts (read-time payload unaffected).
-        self.assertEqual(len(migrations), 54)
+        self.assertEqual(len(migrations), 55)
         self.assertIn("trigger_lines", SettingsPayload.model_fields)
         self.assertIn("guidance_symbols", SettingsPayload.model_fields)
         self.assertIn("symbol_markets", SettingsPayload.model_fields)

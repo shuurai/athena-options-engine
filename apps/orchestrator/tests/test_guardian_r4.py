@@ -580,7 +580,8 @@ class TestWiring(unittest.TestCase):
                           "052_order_events.sql", "053_guardian_alerts.sql",
                           "054_guardian_runs.sql", "055_regime_labels.sql",
                           "056_strategy_events.sql", "057_news_canonical.sql",
-                          "058_sma_universe_verdicts.sql"])
+                          "058_sma_universe_verdicts.sql",
+                          "059_sma_cases.sql"])
 
     def test_no_new_settings_field(self):
         src = (ROOT / "apps/orchestrator/src/athena_orchestrator/guardian_nag.py").read_text(encoding="utf-8")
