@@ -144,6 +144,7 @@ def build(conn, path: str, query: dict) -> dict | None:
         "/guard": _guard_page,
         "/iris": _iris_page,
         "/portfolio-analysis": _iris_page,
+        "/case": _case_page,
         "/accounts": _accounts,
         "/risk": _risk,
         "/settings": _settings,
@@ -1395,6 +1396,17 @@ def _iris_page(conn, account: str, query: dict) -> dict:
         body,
         chips,
     )
+
+
+def _case_page(conn, account: str, query: dict) -> dict:
+    """SMA case detail: click-into-stock (§34 UI pass). Query ?symbol=NVDA."""
+    symbol = (query.get("symbol") or [""])[0].strip().upper()
+    if not symbol:
+        return _html("Case", "No symbol.", '<div class="card"><p>No symbol was given.</p></div>', [])
+    from athena_orchestrator.sma_case_detail import render_case_detail
+
+    body = render_case_detail(conn, symbol)
+    return _html("Case", f"SMA case detail — {symbol}", body, [("info", "CASE DETAIL")])
 
 
 def _pending_drafts(conn, account: str) -> list[dict]:

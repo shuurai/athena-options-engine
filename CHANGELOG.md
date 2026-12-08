@@ -201,3 +201,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-04 | Add SMA similarity engine and forecast (sma_matches/sma_forecast) | [C-20261204-7](logs/2026-12-04.md#c-20261204-7) |
 | 2026-12-04 | Add SMA risk/exposure and TradeRequest signals (sma_signals) | [C-20261204-8](logs/2026-12-04.md#c-20261204-8) |
 | 2026-12-04 | Add SMA AI verbal recommender and weekly report (S6) | [C-20261204-9](logs/2026-12-04.md#c-20261204-9) |
+| 2026-12-04 | Add SMA case-detail UI: /case route, click-through, top-10 + signal | [C-20261204-10](logs/2026-12-04.md#c-20261204-10) |

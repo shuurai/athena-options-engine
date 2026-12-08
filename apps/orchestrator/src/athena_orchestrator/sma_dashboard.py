@@ -138,7 +138,8 @@ _SMA_CSS = """
 .sma-row{display:grid;grid-template-columns:1fr;gap:8px;background:#10141c;border:1px solid #1e2632;border-radius:6px;padding:12px 14px;}
 .sma-row .row-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;}
 .sma-row .row-id{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.row-sym{font:600 14px ui-monospace,Menlo,monospace;color:#e6edf3;letter-spacing:.02em;}
+.row-sym{font:600 14px ui-monospace,Menlo,monospace;color:#e6edf3;letter-spacing:.02em;text-decoration:none;}
+.row-sym:hover{color:#4da3ff;}
 .row-state{font:10px ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border:1px solid #2a3444;background:#121826;color:#8b98a9;clip-path:polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px);}
 .row-tier{font:10px ui-monospace,Menlo,monospace;color:#5b6878;}
 .row-price{margin-left:auto;text-align:right;font:13px ui-monospace,Menlo,monospace;color:#b8c2cf;}
@@ -189,7 +190,7 @@ def _render_row(symbol: str, rec: dict, weeks: list[Week]) -> str:
         '<div class="win">'
         '<div class="row-head">'
         '<div class="row-id">'
-        f'<span class="row-sym">{escape(symbol)}</span>'
+        f'<a class="row-sym" href="/case?symbol={escape(symbol)}">{escape(symbol)}</a>'
         f'<span class="row-state">{state_label}</span>'
         f'<span class="row-tier">{escape(tiers)}</span>'
         "</div>"
@@ -207,7 +208,7 @@ def _render_row_empty(symbol: str, rec: dict) -> str:
         '<div class="win">'
         '<div class="row-head">'
         '<div class="row-id">'
-        f'<span class="row-sym">{escape(symbol)}</span>'
+        f'<a class="row-sym" href="/case?symbol={escape(symbol)}">{escape(symbol)}</a>'
         f'<span class="row-state">{rec["scope"].upper()}</span>'
         "</div>"
         '<span class="row-price">—</span>'
