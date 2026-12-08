@@ -539,7 +539,7 @@ class TestDeployArtifacts(unittest.TestCase):
         migrations = ROOT / "packages" / "store" / "src" / "athena_store" / "migrations"
         # V2-P2/P3 C-20261125-6/7: 056 strategy_events, 057 news_canonical.
         # S1 C-20261204-1: 058 sma_universe_verdicts.
-        self.assertEqual(len(list(migrations.glob("0*.sql"))), 56)
+        self.assertEqual(len(list(migrations.glob("0*.sql"))), 57)
         self.assertTrue((migrations / "055_regime_labels.sql").exists())
 
     def test_readme_documents_every_decision_and_the_2fa_gap(self):

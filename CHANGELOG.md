@@ -199,3 +199,4 @@ Machine check: `node scripts/check-changelog.mjs` (index ↔ log must close both
 | 2026-12-04 | Add SMA weekly backfill deriving ib-weekly from stored ib-daily | [C-20261204-5](logs/2026-12-04.md#c-20261204-5) |
 | 2026-12-04 | Add SMA case-library parser: weekly bars to sma_cases/frames | [C-20261204-6](logs/2026-12-04.md#c-20261204-6) |
 | 2026-12-04 | Add SMA similarity engine and forecast (sma_matches/sma_forecast) | [C-20261204-7](logs/2026-12-04.md#c-20261204-7) |
+| 2026-12-04 | Add SMA risk/exposure and TradeRequest signals (sma_signals) | [C-20261204-8](logs/2026-12-04.md#c-20261204-8) |
